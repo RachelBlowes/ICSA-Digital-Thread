@@ -150,42 +150,81 @@ def make_howe(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m
         ("V1", "B1", "T1", "vertical", "truss"),
         ("V2", "B2", "T2", "vertical", "truss"),
         ("V3", "B3", "T3", "vertical", "truss"),
-        ("D1", "B1", "T2", "howe_diagonal", "truss"),
-        ("D2", "B3", "T2", "howe_diagonal", "truss"),
+        # The simple Howe layout has diagonals running from the central lower
+        # panel point outward to the upper quarter points.
+        ("D1", "B2", "T1", "howe_diagonal", "truss"),
+        ("D2", "B2", "T3", "howe_diagonal", "truss"),
     ]
     return _make_model("howe", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
 
 
 def make_fink(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
-    members = _four_panel_chords() + [
-        ("D1", "B1", "T2", "fink_web", "truss"),
-        ("D2", "B2", "T1", "fink_web", "truss"),
-        ("D3", "B2", "T3", "fink_web", "truss"),
-        ("D4", "B3", "T2", "fink_web", "truss"),
+    sixth = span_m / 6
+    nodes = [
+        ("B0", 0, 0), ("B1", 2 * sixth, 0), ("B2", 4 * sixth, 0), ("B3", span_m, 0),
+        # Split the top chord only at web intersections and the apex.
+        ("T1", sixth, rise_m / 3), ("T3", 3 * sixth, rise_m), ("T5", 5 * sixth, rise_m / 3),
     ]
-    return _make_model("fink", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    members = [
+        ("BC0", "B0", "B1", "bottom_chord", "truss"),
+        ("BC1", "B1", "B2", "bottom_chord", "truss"),
+        ("BC2", "B2", "B3", "bottom_chord", "truss"),
+        ("TC0", "B0", "T1", "top_chord", "beam"),
+        ("TC1", "T1", "T3", "top_chord", "beam"),
+        ("TC2", "T3", "T5", "top_chord", "beam"),
+        ("TC3", "T5", "B3", "top_chord", "beam"),
+        # Fink layout: same chord geometry as Fan, without the vertical webs
+        # B1-T2 and B2-T4.
+        ("D1", "B1", "T1", "fink_web", "truss"),
+        ("D2", "B1", "T3", "fink_web", "truss"),
+        ("D3", "B2", "T3", "fink_web", "truss"),
+        ("D4", "B2", "T5", "fink_web", "truss"),
+    ]
+    return _make_model("fink", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
 
 
 def make_fan(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
-    members = _four_panel_chords() + [
-        ("F1", "B1", "T2", "fan_web", "truss"),
-        ("F2", "B2", "T2", "fan_web", "truss"),
-        ("F3", "B3", "T2", "fan_web", "truss"),
+    sixth = span_m / 6
+    nodes = [
+        ("B0", 0, 0), ("B1", 2 * sixth, 0), ("B2", 4 * sixth, 0), ("B3", span_m, 0),
+        ("T1", sixth, rise_m / 3), ("T2", 2 * sixth, 2 * rise_m / 3),
+        ("T3", 3 * sixth, rise_m),
+        ("T4", 4 * sixth, 2 * rise_m / 3), ("T5", 5 * sixth, rise_m / 3),
     ]
-    return _make_model("fan", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    members = [
+        # Three bottom-chord and six top-chord segments.
+        ("BC0", "B0", "B1", "bottom_chord", "truss"),
+        ("BC1", "B1", "B2", "bottom_chord", "truss"),
+        ("BC2", "B2", "B3", "bottom_chord", "truss"),
+        ("TC0", "B0", "T1", "top_chord", "beam"),
+        ("TC1", "T1", "T2", "top_chord", "beam"),
+        ("TC2", "T2", "T3", "top_chord", "beam"),
+        ("TC3", "T3", "T4", "top_chord", "beam"),
+        ("TC4", "T4", "T5", "top_chord", "beam"),
+        ("TC5", "T5", "B3", "top_chord", "beam"),
+        # Symmetric fan web, matching the supplied reference diagram.
+        ("F1", "B1", "T1", "fan_web", "truss"),
+        ("F2", "B1", "T2", "fan_web", "truss"),
+        ("F3", "B1", "T3", "fan_web", "truss"),
+        ("F4", "B2", "T3", "fan_web", "truss"),
+        ("F5", "B2", "T4", "fan_web", "truss"),
+        ("F6", "B2", "T5", "fan_web", "truss"),
+    ]
+    return _make_model("fan", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
 
 
 def make_queen_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
-    third = span_m / 3
+    quarter = span_m / 4
     nodes = [
-        ("B0", 0, 0), ("B1", third, 0), ("B2", 2 * third, 0), ("B3", span_m, 0),
-        ("T1", third, 2 * rise_m / 3), ("T2", span_m / 2, rise_m), ("T3", 2 * third, 2 * rise_m / 3),
+        ("B0", 0, 0), ("B1", span_m / 2, 0), ("B2", span_m, 0),
+        ("T1", quarter, rise_m / 2), ("T2", span_m / 2, rise_m), ("T3", 3 * quarter, rise_m / 2),
     ]
     members = [
-        ("BC0", "B0", "B1", "bottom_chord", "truss"), ("BC1", "B1", "B2", "bottom_chord", "truss"), ("BC2", "B2", "B3", "bottom_chord", "truss"),
-        ("TC0", "B0", "T1", "top_chord", "beam"), ("TC1", "T1", "T2", "top_chord", "beam"), ("TC2", "T2", "T3", "top_chord", "beam"), ("TC3", "T3", "B3", "top_chord", "beam"),
-        ("QP1", "B1", "T1", "queen_post", "truss"), ("QP2", "B2", "T3", "queen_post", "truss"),
-        ("SB", "T1", "T3", "straining_beam", "truss"), ("D1", "B1", "T2", "queen_web", "truss"), ("D2", "B2", "T2", "queen_web", "truss"),
+        ("BC0", "B0", "B1", "bottom_chord", "truss"), ("BC1", "B1", "B2", "bottom_chord", "truss"),
+        ("TC0", "B0", "T1", "top_chord", "beam"), ("TC1", "T1", "T2", "top_chord", "beam"), ("TC2", "T2", "T3", "top_chord", "beam"), ("TC3", "T3", "B2", "top_chord", "beam"),
+        # Simple queen-post web matching the selected reference diagram.
+        ("QP0", "B1", "T2", "queen_post", "truss"),
+        ("D1", "B1", "T1", "queen_web", "truss"), ("D2", "B1", "T3", "queen_web", "truss"),
     ]
     return _make_model("queen_post", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
 

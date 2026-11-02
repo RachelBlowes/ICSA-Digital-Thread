@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 from typing import Any
@@ -74,8 +75,20 @@ def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    from truss_geometry import make_king_post_truss
+    from truss_geometry import TOPOLOGY_FACTORIES, make_topology
 
-    test_model = make_king_post_truss()
+    parser = argparse.ArgumentParser(description="Evaluate one reference truss topology.")
+    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="king_post")
+    parser.add_argument("--span", type=float, default=8.0)
+    parser.add_argument("--rise-ratio", type=float, default=0.5)
+    parser.add_argument("--uniform-load", type=float, default=1.0, help="Top-chord load in kN/m")
+    args = parser.parse_args()
+
+    test_model = make_topology(
+        args.topology,
+        span_m=args.span,
+        rise_m=args.span * args.rise_ratio,
+        uniform_load_kN_per_m=args.uniform_load,
+    )
     result = evaluate_truss(test_model)
     print(json.dumps(result, indent=2))
