@@ -1,13 +1,12 @@
-"""Create a simple planar Warren truss for Karamba3D.
+"""Generate reference-analysis models for candidate truss topologies.
 
-The generated JSON is deliberately made of plain numbers and IDs so it can be
-read by a Rhino 8 Grasshopper Python 3 component, sent to Rhino.Compute, or
-used directly by an external optimisation script.
+Use this module as the stable entry point for geometry generation. The actual
+topology definitions live in :mod:`topologies`, so inventory allocation can be
+added later without changing the topology contract.
 
-Units are metres, square metres, and newtons throughout.
-
-Example:
-    python truss_geometry.py --output warren_truss.json
+Examples:
+    python truss_geometry.py --topology howe --output howe.json
+    python truss_geometry.py --topology fink --span 8 --rise-ratio 0.5
 """
 
 from __future__ import annotations
@@ -17,118 +16,67 @@ import json
 from pathlib import Path
 from typing import Any
 
+from topologies import TOPOLOGY_FACTORIES, make_king_post, make_topology
 
-def make_warren_truss(
-    *,
-    span_m: float = 10.0,
-    panel_count: int = 4,
-    height_m: float = 2.2,
-    chord_area_m2: float = 0.0030,
-    diagonal_area_m2: float = 0.0020,
-    total_load_n: float = -5_000.0,
-) -> dict[str, Any]:
-    """Return a pin-jointed, in-plane Warren truss input model.
 
-    The truss lies in the XZ plane. The Y direction is restrained at every
-    node in Grasshopper so Karamba solves it as a 2D truss rather than an
-    unstable 3D mechanism.
-    """
-    if panel_count < 2:
-        raise ValueError("panel_count must be at least 2")
-    if min(span_m, height_m, chord_area_m2, diagonal_area_m2) <= 0:
-        raise ValueError("span, height, and member areas must be positive")
-    if total_load_n >= 0:
-        raise ValueError("total_load_n must be negative (a downward Z load)")
-
-    panel_width = span_m / panel_count
-    nodes: list[dict[str, Any]] = []
-
-    # Bottom chord nodes: B0 ... Bn.
-    for i in range(panel_count + 1):
-        nodes.append({"id": f"B{i}", "xyz": [i * panel_width, 0.0, 0.0]})
-
-    # Top nodes sit above the centre of each bottom-chord panel: T0 ... T(n-1).
-    for i in range(panel_count):
-        nodes.append(
-            {
-                "id": f"T{i}",
-                "xyz": [(i + 0.5) * panel_width, 0.0, height_m],
-            }
-        )
-
-    members: list[dict[str, Any]] = []
-
-    def add_member(member_id: str, start: str, end: str, area: float, group: str) -> None:
-        members.append(
-            {
-                "id": member_id,
-                "start_node": start,
-                "end_node": end,
-                "area_m2": area,
-                "group": group,
-            }
-        )
-
-    for i in range(panel_count):
-        add_member(f"BC{i}", f"B{i}", f"B{i + 1}", chord_area_m2, "bottom_chord")
-        add_member(f"D_left_{i}", f"B{i}", f"T{i}", diagonal_area_m2, "diagonal")
-        add_member(f"D_right_{i}", f"T{i}", f"B{i + 1}", diagonal_area_m2, "diagonal")
-
-    for i in range(panel_count - 1):
-        add_member(f"TC{i}", f"T{i}", f"T{i + 1}", chord_area_m2, "top_chord")
-
-    # Pin at B0 and roller at the far end. Every node is held in Y to retain
-    # the intended 2D behaviour in Karamba's 3D coordinate system.
-    supports = [
-        {"node_id": "B0", "fix": [True, True, True]},
-        {"node_id": f"B{panel_count}", "fix": [False, True, True]},
-    ]
-
-    # Split the downward loading between the two top nodes closest to midspan.
-    loaded_top_nodes = [f"T{(panel_count - 1) // 2}", f"T{panel_count // 2}"]
-    loaded_top_nodes = list(dict.fromkeys(loaded_top_nodes))
-    load_per_node = total_load_n / len(loaded_top_nodes)
-    loads = [
-        {"node_id": node_id, "force_n": [0.0, 0.0, load_per_node]}
-        for node_id in loaded_top_nodes
-    ]
-
-    return {
-        "units": {"length": "m", "area": "m2", "force": "N"},
-        "model_type": "planar_pin_jointed_truss",
-        "nodes": nodes,
-        "members": members,
-        "supports": supports,
-        "loads": loads,
-    }
+# Compatibility name for the existing evaluator script. New code should use
+# make_topology("king_post", ...) or one of the named factory functions.
+make_king_post_truss = make_king_post
 
 
 def validate_model(model: dict[str, Any]) -> None:
-    """Catch ID/connectivity errors before the model reaches Grasshopper."""
+    """Catch connectivity and reference-analysis contract errors early."""
     node_ids = [node["id"] for node in model["nodes"]]
     if len(node_ids) != len(set(node_ids)):
         raise ValueError("Node IDs must be unique")
 
     known_nodes = set(node_ids)
+    member_ids = [member["id"] for member in model["members"]]
+    if len(member_ids) != len(set(member_ids)):
+        raise ValueError("Member IDs must be unique")
+
     for member in model["members"]:
         if member["start_node"] not in known_nodes or member["end_node"] not in known_nodes:
             raise ValueError(f"Member {member['id']} references an unknown node")
-        if member["area_m2"] <= 0:
-            raise ValueError(f"Member {member['id']} has a non-positive area")
+        if member["element_type"] not in {"beam", "truss"}:
+            raise ValueError(f"Member {member['id']} has an invalid element type")
+
+    for load in model["member_loads"]:
+        if load["member_id"] not in member_ids:
+            raise ValueError(f"Load references unknown member {load['member_id']}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export a Warren truss as Karamba-ready JSON.")
-    parser.add_argument("--output", type=Path, default=Path("warren_truss.json"))
-    parser.add_argument("--span", type=float, default=10.0, help="Truss span in metres")
-    parser.add_argument("--panels", type=int, default=4, help="Number of Warren panels")
-    parser.add_argument("--height", type=float, default=2.2, help="Truss height in metres")
+    parser = argparse.ArgumentParser(description="Export a Karamba-ready reference truss model.")
+    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="king_post")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--span", type=float, default=8.0, help="Span in metres")
+    parser.add_argument(
+        "--rise-ratio",
+        type=float,
+        default=0.5,
+        help="Rise/span ratio (default: 0.5)",
+    )
+    parser.add_argument(
+        "--uniform-load",
+        type=float,
+        default=1.0,
+        help="Downward vertical top-chord line load in kN/m",
+    )
     args = parser.parse_args()
 
-    model = make_warren_truss(span_m=args.span, panel_count=args.panels, height_m=args.height)
+    rise_m = args.span * args.rise_ratio
+    model = make_topology(
+        args.topology,
+        span_m=args.span,
+        rise_m=rise_m,
+        uniform_load_kN_per_m=args.uniform_load,
+    )
     validate_model(model)
-    args.output.write_text(json.dumps(model, indent=2), encoding="utf-8")
-    print(f"Wrote {args.output.resolve()} ({len(model['nodes'])} nodes, {len(model['members'])} members)")
+
+    output = args.output or Path(f"{args.topology}_truss.json")
+    output.write_text(json.dumps(model, indent=2), encoding="utf-8")
+    print(f"Wrote {output.resolve()} ({len(model['nodes'])} nodes, {len(model['members'])} members)")
 
 
 if __name__ == "__main__":
