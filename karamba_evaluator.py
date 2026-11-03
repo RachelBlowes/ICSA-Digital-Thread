@@ -68,9 +68,16 @@ def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
             for value in values_at_path:
                 return _decode_result(value["data"])
 
+    available_outputs = [
+        output.get("ParamName", "<unnamed>")
+        for output in response.get("values", [])
+    ]
     raise RuntimeError(
-        "Rhino.Compute returned no result_json output. "
-        "Check the Context Print component in truss_evaluator.gh."
+        "Rhino.Compute returned no output named 'result_json'. "
+        f"Available outputs: {available_outputs or '<none>'}. "
+        "In truss_evaluator.gh, connect the result-export Py3 component's "
+        "result_json output to a Context Print component whose Name is "
+        "exactly result_json, then save the definition."
     )
 
 

@@ -40,10 +40,13 @@ def _make_model(
     span_m: float,
     rise_m: float,
     uniform_load_kN_per_m: float,
+    bottom_chord_load_kN_per_m: float = 0.0,
 ) -> dict[str, Any]:
     """Build the common model contract from 2D node/member definitions."""
     if min(span_m, rise_m, uniform_load_kN_per_m) <= 0:
-        raise ValueError("span, rise, and uniform load must be positive")
+        raise ValueError("span, rise, and top-chord load must be positive")
+    if bottom_chord_load_kN_per_m < 0:
+        raise ValueError("bottom-chord load magnitude must not be negative")
 
     node_dict = {node_id: [x, 0.0, z] for node_id, x, z in nodes}
     top_chord_ids = [member_id for member_id, _, _, role, _ in members if role == "top_chord"]
@@ -54,7 +57,14 @@ def _make_model(
             "start_node": start,
             "end_node": end,
             "group": role,
-            "element_type": element_type,
+            # A distributed member load needs a Karamba beam element.  The
+            # bottom chord therefore remains an axial truss by default, but
+            # becomes a beam whenever it carries the requested bottom load.
+            "element_type": (
+                "beam"
+                if role == "bottom_chord" and bottom_chord_load_kN_per_m > 0
+                else element_type
+            ),
             # Retained during the reference-analysis phase so the existing
             # Grasshopper importer can continue to receive section/material data.
             "stock_item_id": REFERENCE_STOCK_ID,
@@ -62,11 +72,20 @@ def _make_model(
         for member_id, start, end, role, element_type in members
     ]
 
-    total_load_kN = sum(
+    top_chord_load_kN = sum(
         hypot(node_dict[end][0] - node_dict[start][0], node_dict[end][2] - node_dict[start][2])
         * uniform_load_kN_per_m
         for member_id, start, end, role, _ in members
         if member_id in top_chord_ids
+    )
+    bottom_chord_ids = [
+        member_id for member_id, _, _, role, _ in members if role == "bottom_chord"
+    ]
+    bottom_chord_load_kN = sum(
+        hypot(node_dict[end][0] - node_dict[start][0], node_dict[end][2] - node_dict[start][2])
+        * bottom_chord_load_kN_per_m
+        for member_id, start, end, role, _ in members
+        if member_id in bottom_chord_ids
     )
 
     end_node = f"B{max(int(node_id[1:]) for node_id in node_dict if node_id.startswith('B'))}"
@@ -90,25 +109,52 @@ def _make_model(
         "nodes": [{"id": node_id, "xyz": xyz} for node_id, xyz in node_dict.items()],
         "members": output_members,
         "supports": supports,
-        "member_loads": [
-            {
-                "type": "uniform_line_load",
-                "member_id": member_id,
-                "force_per_length_kN_per_m": [0.0, 0.0, -uniform_load_kN_per_m],
-                "coordinate_system": "global",
-            }
-            for member_id in top_chord_ids
-        ],
+        "member_loads": (
+            [
+                {
+                    "type": "uniform_line_load",
+                    "member_id": member_id,
+                    "force_per_length_kN_per_m": [0.0, 0.0, -uniform_load_kN_per_m],
+                    "coordinate_system": "global",
+                    "chord": "top",
+                }
+                for member_id in top_chord_ids
+            ]
+            + [
+                {
+                    "type": "uniform_line_load",
+                    "member_id": member_id,
+                    "force_per_length_kN_per_m": [0.0, 0.0, -bottom_chord_load_kN_per_m],
+                    "coordinate_system": "global",
+                    "chord": "bottom",
+                }
+                for member_id in bottom_chord_ids
+            ]
+            if bottom_chord_load_kN_per_m > 0
+            else [
+                {
+                    "type": "uniform_line_load",
+                    "member_id": member_id,
+                    "force_per_length_kN_per_m": [0.0, 0.0, -uniform_load_kN_per_m],
+                    "coordinate_system": "global",
+                    "chord": "top",
+                }
+                for member_id in top_chord_ids
+            ]
+        ),
         "load_definition": {
-            "type": "uniform_vertical_line_load_on_sloping_top_chords",
-            "magnitude_kN_per_m": uniform_load_kN_per_m,
+            "type": "uniform_vertical_line_load_on_top_and_bottom_chords",
+            "top_chord_magnitude_kN_per_m": uniform_load_kN_per_m,
+            "bottom_chord_magnitude_kN_per_m": bottom_chord_load_kN_per_m,
             "coordinate_system": "global",
-            "total_load_kN": total_load_kN,
+            "top_chord_total_load_kN": top_chord_load_kN,
+            "bottom_chord_total_load_kN": bottom_chord_load_kN,
+            "total_load_kN": top_chord_load_kN + bottom_chord_load_kN,
         },
     }
 
 
-def make_king_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_king_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     half = span_m / 2
     return _make_model(
         "king_post",
@@ -120,7 +166,7 @@ def make_king_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_
             ("TC1", "T0", "B2", "top_chord", "beam"),
             ("KP0", "B1", "T0", "king_post", "truss"),
         ],
-        span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m,
+        span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m,
     )
 
 
@@ -145,7 +191,7 @@ def _four_panel_chords() -> list[MemberSpec]:
     ]
 
 
-def make_howe(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_howe(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     members = _four_panel_chords() + [
         ("V1", "B1", "T1", "vertical", "truss"),
         ("V2", "B2", "T2", "vertical", "truss"),
@@ -155,10 +201,10 @@ def make_howe(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m
         ("D1", "B2", "T1", "howe_diagonal", "truss"),
         ("D2", "B2", "T3", "howe_diagonal", "truss"),
     ]
-    return _make_model("howe", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    return _make_model("howe", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
-def make_fink(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_fink(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     sixth = span_m / 6
     nodes = [
         ("B0", 0, 0), ("B1", 2 * sixth, 0), ("B2", 4 * sixth, 0), ("B3", span_m, 0),
@@ -180,10 +226,10 @@ def make_fink(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m
         ("D3", "B2", "T3", "fink_web", "truss"),
         ("D4", "B2", "T5", "fink_web", "truss"),
     ]
-    return _make_model("fink", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    return _make_model("fink", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
-def make_fan(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_fan(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     sixth = span_m / 6
     nodes = [
         ("B0", 0, 0), ("B1", 2 * sixth, 0), ("B2", 4 * sixth, 0), ("B3", span_m, 0),
@@ -210,10 +256,10 @@ def make_fan(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m:
         ("F5", "B2", "T4", "fan_web", "truss"),
         ("F6", "B2", "T5", "fan_web", "truss"),
     ]
-    return _make_model("fan", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    return _make_model("fan", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
-def make_queen_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_queen_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     quarter = span_m / 4
     nodes = [
         ("B0", 0, 0), ("B1", span_m / 2, 0), ("B2", span_m, 0),
@@ -226,10 +272,10 @@ def make_queen_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN
         ("QP0", "B1", "T2", "queen_post", "truss"),
         ("D1", "B1", "T1", "queen_web", "truss"), ("D2", "B1", "T3", "queen_web", "truss"),
     ]
-    return _make_model("queen_post", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    return _make_model("queen_post", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
-def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0) -> dict[str, Any]:
+def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     quarter = span_m / 4
     nodes = [(f"B{i}", i * quarter, 0) for i in range(5)] + [
         ("T1", quarter, rise_m / 4), ("T2", 2 * quarter, rise_m / 2), ("T3", 3 * quarter, 3 * rise_m / 4), ("T4", span_m, rise_m),
@@ -240,7 +286,7 @@ def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_
         ("V1", "B1", "T1", "vertical", "truss"), ("V2", "B2", "T2", "vertical", "truss"), ("V3", "B3", "T3", "vertical", "truss"), ("V4", "B4", "T4", "vertical", "truss"),
         ("D1", "B1", "T2", "monopitch_web", "truss"), ("D2", "B2", "T3", "monopitch_web", "truss"), ("D3", "B3", "T4", "monopitch_web", "truss"),
     ]
-    return _make_model("monopitch", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m)
+    return _make_model("monopitch", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
 TOPOLOGY_FACTORIES: dict[str, Callable[..., dict[str, Any]]] = {

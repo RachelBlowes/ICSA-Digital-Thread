@@ -165,7 +165,41 @@ def render(models: list[dict[str, Any]], *, labels: bool, columns: int) -> str:
             point = project(nodes[support["node_id"]])
             fix = support["fix"]
             if fix[0] or fix[2]:
-                parts.append(f'<path d="M {point[0] - 8:.1f} {point[1] + 12:.1f} L {point[0] + 8:.1f} {point[1] + 12:.1f} L {point[0]:.1f} {point[1] + 1:.1f} Z" fill="{SUPPORT_COLOR}"/>')
+                # The models use an x-restrained left support (pin) and an
+                # x-free right support (roller).  Draw conventional symbols
+                # rather than treating both conditions as identical triangles.
+                triangle = (
+                    f'M {point[0] - 8:.1f} {point[1] + 12:.1f} '
+                    f'L {point[0] + 8:.1f} {point[1] + 12:.1f} '
+                    f'L {point[0]:.1f} {point[1] + 1:.1f} Z'
+                )
+                if fix[0]:
+                    # Pin: triangle bears directly on the ground line.
+                    parts.append(
+                        f'<path d="{triangle}" fill="#ffffff" stroke="{SUPPORT_COLOR}" stroke-width="2"/>'
+                    )
+                    ground_y = point[1] + 14
+                else:
+                    # Roller: triangle bears on two rollers, then the ground.
+                    parts.append(
+                        f'<path d="{triangle}" fill="#ffffff" stroke="{SUPPORT_COLOR}" stroke-width="2"/>'
+                    )
+                    for roller_x in (point[0] - 4.5, point[0] + 4.5):
+                        parts.append(
+                            f'<circle cx="{roller_x:.1f}" cy="{point[1] + 16:.1f}" r="2.7" '
+                            f'fill="#ffffff" stroke="{SUPPORT_COLOR}" stroke-width="1.7"/>'
+                        )
+                    ground_y = point[1] + 20
+                parts.append(
+                    svg_line(
+                        point[0] - 13,
+                        ground_y,
+                        point[0] + 13,
+                        ground_y,
+                        stroke=SUPPORT_COLOR,
+                        **{"stroke-width": "2"},
+                    )
+                )
 
         for node_id, point in nodes.items():
             x, y = project(point)

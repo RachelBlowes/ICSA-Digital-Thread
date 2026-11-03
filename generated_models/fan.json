@@ -5,12 +5,12 @@
     "force": "kN",
     "line_load": "kN/m"
   },
-  "model_type": "planar_monopitch_reference_analysis",
-  "topology": "monopitch",
+  "model_type": "planar_fan_reference_analysis",
+  "topology": "fan",
   "geometry": {
     "span_m": 8.0,
-    "rise_m": 4.0,
-    "rise_span_ratio": 0.5
+    "rise_m": 2.0,
+    "rise_span_ratio": 0.25
   },
   "reference_properties": {
     "id": "REFERENCE_SPF_NO2_2X12",
@@ -48,7 +48,7 @@
     {
       "id": "B0",
       "xyz": [
-        0.0,
+        0,
         0.0,
         0
       ]
@@ -56,7 +56,7 @@
     {
       "id": "B1",
       "xyz": [
-        2.0,
+        2.6666666666666665,
         0.0,
         0
       ]
@@ -64,21 +64,13 @@
     {
       "id": "B2",
       "xyz": [
-        4.0,
+        5.333333333333333,
         0.0,
         0
       ]
     },
     {
       "id": "B3",
-      "xyz": [
-        6.0,
-        0.0,
-        0
-      ]
-    },
-    {
-      "id": "B4",
       "xyz": [
         8.0,
         0.0,
@@ -88,13 +80,21 @@
     {
       "id": "T1",
       "xyz": [
-        2.0,
+        1.3333333333333333,
         0.0,
-        1.0
+        0.6666666666666666
       ]
     },
     {
       "id": "T2",
+      "xyz": [
+        2.6666666666666665,
+        0.0,
+        1.3333333333333333
+      ]
+    },
+    {
+      "id": "T3",
       "xyz": [
         4.0,
         0.0,
@@ -102,19 +102,19 @@
       ]
     },
     {
-      "id": "T3",
+      "id": "T4",
       "xyz": [
-        6.0,
+        5.333333333333333,
         0.0,
-        3.0
+        1.3333333333333333
       ]
     },
     {
-      "id": "T4",
+      "id": "T5",
       "xyz": [
-        8.0,
+        6.666666666666666,
         0.0,
-        4.0
+        0.6666666666666666
       ]
     }
   ],
@@ -124,7 +124,7 @@
       "start_node": "B0",
       "end_node": "B1",
       "group": "bottom_chord",
-      "element_type": "truss",
+      "element_type": "beam",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
@@ -132,7 +132,7 @@
       "start_node": "B1",
       "end_node": "B2",
       "group": "bottom_chord",
-      "element_type": "truss",
+      "element_type": "beam",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
@@ -140,15 +140,7 @@
       "start_node": "B2",
       "end_node": "B3",
       "group": "bottom_chord",
-      "element_type": "truss",
-      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
-    },
-    {
-      "id": "BC3",
-      "start_node": "B3",
-      "end_node": "B4",
-      "group": "bottom_chord",
-      "element_type": "truss",
+      "element_type": "beam",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
@@ -184,58 +176,66 @@
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
-      "id": "V1",
+      "id": "TC4",
+      "start_node": "T4",
+      "end_node": "T5",
+      "group": "top_chord",
+      "element_type": "beam",
+      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
+    },
+    {
+      "id": "TC5",
+      "start_node": "T5",
+      "end_node": "B3",
+      "group": "top_chord",
+      "element_type": "beam",
+      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
+    },
+    {
+      "id": "F1",
       "start_node": "B1",
       "end_node": "T1",
-      "group": "vertical",
+      "group": "fan_web",
       "element_type": "truss",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
-      "id": "V2",
-      "start_node": "B2",
-      "end_node": "T2",
-      "group": "vertical",
-      "element_type": "truss",
-      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
-    },
-    {
-      "id": "V3",
-      "start_node": "B3",
-      "end_node": "T3",
-      "group": "vertical",
-      "element_type": "truss",
-      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
-    },
-    {
-      "id": "V4",
-      "start_node": "B4",
-      "end_node": "T4",
-      "group": "vertical",
-      "element_type": "truss",
-      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
-    },
-    {
-      "id": "D1",
+      "id": "F2",
       "start_node": "B1",
       "end_node": "T2",
-      "group": "monopitch_web",
+      "group": "fan_web",
       "element_type": "truss",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
-      "id": "D2",
+      "id": "F3",
+      "start_node": "B1",
+      "end_node": "T3",
+      "group": "fan_web",
+      "element_type": "truss",
+      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
+    },
+    {
+      "id": "F4",
       "start_node": "B2",
       "end_node": "T3",
-      "group": "monopitch_web",
+      "group": "fan_web",
       "element_type": "truss",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     },
     {
-      "id": "D3",
-      "start_node": "B3",
+      "id": "F5",
+      "start_node": "B2",
       "end_node": "T4",
-      "group": "monopitch_web",
+      "group": "fan_web",
+      "element_type": "truss",
+      "stock_item_id": "REFERENCE_SPF_NO2_2X12"
+    },
+    {
+      "id": "F6",
+      "start_node": "B2",
+      "end_node": "T5",
+      "group": "fan_web",
       "element_type": "truss",
       "stock_item_id": "REFERENCE_SPF_NO2_2X12"
     }
@@ -250,7 +250,7 @@
       ]
     },
     {
-      "node_id": "B4",
+      "node_id": "B3",
       "fix": [
         false,
         true,
@@ -267,14 +267,6 @@
     },
     {
       "node_id": "B2",
-      "fix": [
-        false,
-        true,
-        false
-      ]
-    },
-    {
-      "node_id": "B3",
       "fix": [
         false,
         true,
@@ -312,6 +304,14 @@
         true,
         false
       ]
+    },
+    {
+      "node_id": "T5",
+      "fix": [
+        false,
+        true,
+        false
+      ]
     }
   ],
   "member_loads": [
@@ -321,9 +321,10 @@
       "force_per_length_kN_per_m": [
         0.0,
         0.0,
-        -1.0
+        -1.5
       ],
-      "coordinate_system": "global"
+      "coordinate_system": "global",
+      "chord": "top"
     },
     {
       "type": "uniform_line_load",
@@ -331,9 +332,10 @@
       "force_per_length_kN_per_m": [
         0.0,
         0.0,
-        -1.0
+        -1.5
       ],
-      "coordinate_system": "global"
+      "coordinate_system": "global",
+      "chord": "top"
     },
     {
       "type": "uniform_line_load",
@@ -341,9 +343,10 @@
       "force_per_length_kN_per_m": [
         0.0,
         0.0,
-        -1.0
+        -1.5
       ],
-      "coordinate_system": "global"
+      "coordinate_system": "global",
+      "chord": "top"
     },
     {
       "type": "uniform_line_load",
@@ -351,15 +354,74 @@
       "force_per_length_kN_per_m": [
         0.0,
         0.0,
+        -1.5
+      ],
+      "coordinate_system": "global",
+      "chord": "top"
+    },
+    {
+      "type": "uniform_line_load",
+      "member_id": "TC4",
+      "force_per_length_kN_per_m": [
+        0.0,
+        0.0,
+        -1.5
+      ],
+      "coordinate_system": "global",
+      "chord": "top"
+    },
+    {
+      "type": "uniform_line_load",
+      "member_id": "TC5",
+      "force_per_length_kN_per_m": [
+        0.0,
+        0.0,
+        -1.5
+      ],
+      "coordinate_system": "global",
+      "chord": "top"
+    },
+    {
+      "type": "uniform_line_load",
+      "member_id": "BC0",
+      "force_per_length_kN_per_m": [
+        0.0,
+        0.0,
         -1.0
       ],
-      "coordinate_system": "global"
+      "coordinate_system": "global",
+      "chord": "bottom"
+    },
+    {
+      "type": "uniform_line_load",
+      "member_id": "BC1",
+      "force_per_length_kN_per_m": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "coordinate_system": "global",
+      "chord": "bottom"
+    },
+    {
+      "type": "uniform_line_load",
+      "member_id": "BC2",
+      "force_per_length_kN_per_m": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "coordinate_system": "global",
+      "chord": "bottom"
     }
   ],
   "load_definition": {
-    "type": "uniform_vertical_line_load_on_sloping_top_chords",
-    "magnitude_kN_per_m": 1.0,
+    "type": "uniform_vertical_line_load_on_top_and_bottom_chords",
+    "top_chord_magnitude_kN_per_m": 1.5,
+    "bottom_chord_magnitude_kN_per_m": 1.0,
     "coordinate_system": "global",
-    "total_load_kN": 8.94427190999916
+    "top_chord_total_load_kN": 13.416407864998739,
+    "bottom_chord_total_load_kN": 8.0,
+    "total_load_kN": 21.41640786499874
   }
 }
