@@ -111,7 +111,16 @@ def sample_tree_dimensions(
             parameters.min_crown_base_m,
             parameters.max_crown_base_m,
         )
-        if BREAST_HEIGHT_M < crown_base_m < total_height_m:
+        diameter_at_crown_base_cm = dbh_cm + parameters.stem_taper_rate * (
+            crown_base_m * 100.0 - BREAST_HEIGHT_M * 100.0
+        )
+        # Table 2 supplies independent univariate ranges.  Reject combinations
+        # that contradict the Table 1 taper equation by reaching zero diameter
+        # before the crown base.
+        if (
+            BREAST_HEIGHT_M < crown_base_m < total_height_m
+            and diameter_at_crown_base_cm > 0.0
+        ):
             return {
                 "dbh_cm": dbh_cm,
                 "total_height_m": total_height_m,
