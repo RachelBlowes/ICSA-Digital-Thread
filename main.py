@@ -11,16 +11,17 @@ from __future__ import annotations
 
 import argparse
 import json
+from time import perf_counter
 from pathlib import Path
 from typing import Any
 
-from topologies import TOPOLOGY_FACTORIES, make_topology
-from tree_inventory import make_tree_board_inventory
-from tree_taper import SPECIES, comparison_tree_geometries
-from truss_geometry import validate_model
-from visualize_topologies import render as render_topologies
-from visualize_tree_inventory import render as render_tree_inventory
-from visualize_trees import render as render_trees
+from workflow.topologies import TOPOLOGY_FACTORIES, make_topology
+from workflow.tree_inventory import make_tree_board_inventory
+from workflow.tree_taper import SPECIES, comparison_tree_geometries
+from workflow.truss_geometry import validate_model
+from workflow.visualize_topologies import render as render_topologies
+from workflow.visualize_tree_inventory import render as render_tree_inventory
+from workflow.visualize_trees import render as render_trees
 
 
 # ---------------------------------------------------------------------------
@@ -31,16 +32,16 @@ SPAN_M = 6.0
 RISE_SPAN_RATIO = 0.25
 TOP_CHORD_LOAD_KN_PER_M = 1.5
 BOTTOM_CHORD_LOAD_KN_PER_M = 1.0
-OUTPUT_DIR = Path("generated_models")
-VISUALIZATION_PATH = Path("topology_comparison.svg")
-DEMAND_VISUALIZATION_PATH = Path("topology_demand.svg")
-PRODUCTION_VISUALIZATION_PATH = Path("production_capacity_summary.png")
-TREE_SPECIES = "White pine"
-TREE_SEED = 37
+OUTPUT_DIR = Path("outputs/models/current")
+VISUALIZATION_PATH = Path("outputs/visualizations/topology_comparison.svg")
+DEMAND_VISUALIZATION_PATH = Path("outputs/visualizations/topology_demand.svg")
+PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity_summary.png")
+TREE_SPECIES = "Loblolly pine"
+TREE_SEED = 78
 TREE_STATIONS = 101
-TREE_OUTPUT_PATH = Path("generated_trees.json")
-TREE_VISUALIZATION_PATH = Path("tree_samples.svg")
-INVENTORY_DIRECTORY = Path("generated_inventory")
+TREE_OUTPUT_PATH = Path("outputs/trees/generated_trees.json")
+TREE_VISUALIZATION_PATH = Path("outputs/visualizations/tree_samples.svg")
+INVENTORY_DIRECTORY = Path("outputs/inventory/current")
 LOG_LENGTH_M = 6.0
 KERF_MM = 3.175
 BOARD_THICKNESS_MM = 38.1
@@ -113,7 +114,7 @@ def analyze_models(models: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
     """
     # Imported here so JSON generation and SVG visualization still work on a
     # computer where the Rhino.Compute Python package is not installed.
-    from karamba_evaluator import evaluate_truss
+    from workflow.karamba_evaluator import evaluate_truss
 
     results: dict[str, dict[str, Any]] = {}
     for topology_name, model in models.items():
@@ -152,7 +153,7 @@ def write_compatibility_reports(
     effective_length_factor: float,
 ) -> None:
     """Write preliminary physical-board compatibility reports per topology."""
-    from member_compatibility import build_compatibility_report
+    from workflow.member_compatibility import build_compatibility_report
 
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -181,7 +182,10 @@ def write_compatibility_reports(
             print(
                 f"Compatibility {topology_name}: "
                 f"{report['summary']['members_with_at_least_one_candidate']}/"
-                f"{report['summary']['members']} members have a candidate"
+                f"{report['summary']['members']} members have a candidate "
+                f"({report['summary'].get('demand_types', report['summary']['members'])} "
+                f"demand types x {report['summary'].get('stock_types', report['summary']['physical_boards'])} "
+                f"stock types)"
             )
         except Exception as exc:
             summary[topology_name] = {"success": False, "error": str(exc)}
@@ -198,7 +202,7 @@ def write_assignment_reports(
     output_dir: Path,
 ) -> None:
     """Solve the one-board-per-member MILP for every compatibility report."""
-    from board_assignment import solve_assignment
+    from workflow.board_assignment import solve_assignment
 
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
@@ -231,7 +235,7 @@ def write_cutting_assignment_reports(
     output_dir: Path,
 ) -> None:
     """Solve restricted multi-member cutting patterns for every topology."""
-    from cutting_assignment import solve_cutting_assignment
+    from workflow.cutting_assignment import solve_cutting_assignment
 
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
@@ -268,24 +272,34 @@ def write_production_capacity_reports(
     packing_model: str,
     non_guillotine_time_limit_s: float,
     max_non_guillotine_checks: int | None,
+    max_production_patterns: int,
+    production_time_limit_s: float,
 ) -> None:
     """Calculate finite-inventory repeated-truss capacity per topology."""
-    from production_capacity import evaluate_production_capacity
+    from workflow.production_capacity import evaluate_production_capacity
 
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
+    started = perf_counter()
     for topology_name in topology_names:
         compatibility_path = compatibility_dir / f"{topology_name}.json"
         if not compatibility_path.is_file():
             continue
         try:
+            topology_started = perf_counter()
+            print(f"Production capacity {topology_name}: solving...", flush=True)
             compatibility = json.loads(compatibility_path.read_text(encoding="utf-8"))
             report = evaluate_production_capacity(
                 compatibility,
                 maximum_trusses=maximum_trusses,
+                max_patterns_per_board=max_production_patterns,
+                time_limit_s=production_time_limit_s,
                 packing_model=packing_model,
                 non_guillotine_time_limit_s=non_guillotine_time_limit_s,
                 max_non_guillotine_checks=max_non_guillotine_checks,
+                progress=lambda message, name=topology_name: print(
+                    f"  {name}: {message}", flush=True
+                ),
             )
             path = output_dir / f"{topology_name}.json"
             path.write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -296,14 +310,24 @@ def write_production_capacity_reports(
             }
             print(
                 f"Production capacity {topology_name}: "
-                f"{report['summary']['proved_feasible_truss_count']}"
+                f"{report['summary']['proved_feasible_truss_count']} "
+                f"({perf_counter() - topology_started:.1f} s)",
+                flush=True,
             )
         except Exception as exc:
             summary[topology_name] = {"status": "error", "error": str(exc)}
-            print(f"Production capacity {topology_name} failed: {exc}")
+            print(
+                f"Production capacity {topology_name} failed after "
+                f"{perf_counter() - topology_started:.1f} s: {exc}",
+                flush=True,
+            )
 
     (output_dir / "summary.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
+    )
+    print(
+        f"Production-capacity stage completed in {perf_counter() - started:.1f} s.",
+        flush=True,
     )
 
 
@@ -447,6 +471,15 @@ def main() -> None:
         help="Directory for multi-member shelf-pattern cutting assignments",
     )
     parser.add_argument(
+        "--include-cutting-assignment",
+        action="store_true",
+        help=(
+            "Run the older shelf-pattern cutting-assignment diagnostic. "
+            "It can be slow; production capacity already performs the "
+            "TreeMatching-style cutting-pattern stage."
+        ),
+    )
+    parser.add_argument(
         "--production-capacity-output-dir",
         type=Path,
         default=None,
@@ -463,6 +496,18 @@ def main() -> None:
         type=int,
         default=None,
         help="Optional search cap for repeated-truss production capacity",
+    )
+    parser.add_argument(
+        "--max-production-patterns",
+        type=int,
+        default=2_000,
+        help="Maximum guillotine count vectors per stock group (default: 2000)",
+    )
+    parser.add_argument(
+        "--production-time-limit-s",
+        type=float,
+        default=15.0,
+        help="HiGHS time limit for each maximum-count and stock-refinement solve",
     )
     parser.add_argument(
         "--packing-model",
@@ -611,10 +656,18 @@ def main() -> None:
     write_assignment_reports(
         list(models), compatibility_output_dir, assignment_output_dir
     )
-    cutting_output_dir = args.cutting_output_dir or args.output_dir / "cutting_assignments"
-    write_cutting_assignment_reports(
-        list(models), compatibility_output_dir, cutting_output_dir
-    )
+    if args.include_cutting_assignment:
+        cutting_output_dir = (
+            args.cutting_output_dir or args.output_dir / "cutting_assignments"
+        )
+        write_cutting_assignment_reports(
+            list(models), compatibility_output_dir, cutting_output_dir
+        )
+    else:
+        print(
+            "Skipped optional shelf-pattern cutting assignment; "
+            "continuing to production capacity."
+        )
     production_capacity_output_dir = (
         args.production_capacity_output_dir or args.output_dir / "production_capacity"
     )
@@ -626,8 +679,10 @@ def main() -> None:
         packing_model=args.packing_model,
         non_guillotine_time_limit_s=args.non_guillotine_time_limit_s,
         max_non_guillotine_checks=args.max_non_guillotine_checks,
+        max_production_patterns=args.max_production_patterns,
+        production_time_limit_s=args.production_time_limit_s,
     )
-    from visualize_production_capacity import render as render_production_capacity
+    from workflow.visualize_production_capacity import render as render_production_capacity
 
     inventory_for_visualization = json.loads(
         inventory_path.read_text(encoding="utf-8")
@@ -655,7 +710,7 @@ def main() -> None:
     if completed:
         # Import lazily: topology/inventory generation remains available without
         # the optional demand-visualization dependencies.
-        from visualize_demand import load_inputs, render as render_demand
+        from workflow.visualize_demand import load_inputs, render as render_demand
 
         demand_svg = render_demand(load_inputs(args.output_dir))
         args.demand_visualization_output.write_text(demand_svg, encoding="utf-8")

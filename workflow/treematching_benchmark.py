@@ -18,7 +18,7 @@ from TreeMatching.logging_geometry import segment_stem, through_saw
 from .production_capacity import evaluate_production_capacity
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 FRAME_CSV = ROOT / "TreeMatching" / "outputs" / "roof_20ft_pinned_uniform" / "roof_frame_boards.csv"
 DEFAULT_OUTPUT = ROOT / "outputs" / "benchmarks" / "treematching" / "R01_american_beech.json"
 INCH_TO_M = 0.0254

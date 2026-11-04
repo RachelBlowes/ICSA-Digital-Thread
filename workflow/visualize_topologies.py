@@ -2,8 +2,8 @@
 
 Examples:
     python visualize_topologies.py
-    python visualize_topologies.py --labels --output topology_comparison.svg
-    python visualize_topologies.py --input generated_models/howe.json generated_models/fink.json
+    python -m workflow.visualize_topologies --labels --output outputs/visualizations/topology_comparison.svg
+    python -m workflow.visualize_topologies --input outputs/models/current/howe.json outputs/models/current/fink.json
 """
 
 from __future__ import annotations
@@ -220,7 +220,7 @@ def main() -> None:
         default=[Path(name) for name in DEFAULT_FILES],
         help="Topology JSON files to render",
     )
-    parser.add_argument("--output", type=Path, default=Path("topology_comparison.svg"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/topology_comparison.svg"))
     parser.add_argument("--labels", action="store_true", help="Show node and member IDs")
     parser.add_argument("--columns", type=int, default=3, help="Number of layout columns")
     args = parser.parse_args()

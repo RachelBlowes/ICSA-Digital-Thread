@@ -97,6 +97,9 @@ def guillotine_patterns(
     kerf_m: float,
     limits: list[int],
     max_count_vectors: int = 50_000,
+    max_partitions_per_vector: int = 64,
+    max_candidates_per_vector: int = 2_048,
+    max_frontier_per_state: int = 8,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Return one valid guillotine layout per feasible count vector.
 
@@ -108,6 +111,8 @@ def guillotine_patterns(
         raise ValueError("items and limits must have equal length")
     if kerf_m < 0:
         raise ValueError("kerf must be non-negative")
+    if min(max_partitions_per_vector, max_candidates_per_vector, max_frontier_per_state) < 1:
+        raise ValueError("guillotine pattern limits must be positive")
 
     packed_items = [
         {
@@ -124,7 +129,19 @@ def guillotine_patterns(
         board_depth_m,
         max_vectors=max_count_vectors,
     )
+    # A capped recursive enumeration can otherwise end before it reaches a
+    # later item type. Always retain feasible singleton vectors so a pattern
+    # cap cannot incorrectly report that an individually fitting demand type
+    # has no possible stock board.
+    singleton_vectors = {
+        tuple(1 if index == item_index else 0 for index in range(len(packed_items)))
+        for item_index, item in enumerate(packed_items)
+        if item["packing_length_m"] <= board_length_m + EPSILON
+        and item["packing_depth_m"] <= board_depth_m + EPSILON
+    }
+    vectors = sorted(set(vectors).union(singleton_vectors), key=lambda vector: (sum(vector), vector))
     states: dict[tuple[int, ...], list[tuple[float, float, list[dict[str, Any]]]]] = {}
+    composition_complete = True
 
     for count in vectors:
         candidates: list[tuple[float, float, list[dict[str, Any]]]] = []
@@ -147,7 +164,11 @@ def guillotine_patterns(
                 )
             )
         else:
-            for left, right in _partitions(count):
+            candidate_limit_reached = False
+            for partition_index, (left, right) in enumerate(_partitions(count)):
+                if partition_index >= max_partitions_per_vector:
+                    composition_complete = False
+                    break
                 if left not in states or right not in states:
                     continue
                 for left_length, left_depth, left_layout in states[left]:
@@ -161,6 +182,9 @@ def guillotine_patterns(
                                 for piece in right_layout
                             ]
                             candidates.append((length, depth, layout))
+                            if len(candidates) >= max_candidates_per_vector:
+                                candidate_limit_reached = True
+                                break
                         # Stacked guillotine cut.
                         length = max(left_length, right_length)
                         depth = left_depth + right_depth
@@ -170,6 +194,14 @@ def guillotine_patterns(
                                 for piece in right_layout
                             ]
                             candidates.append((length, depth, layout))
+                            if len(candidates) >= max_candidates_per_vector:
+                                candidate_limit_reached = True
+                                break
+                    if candidate_limit_reached:
+                        break
+                if candidate_limit_reached:
+                    composition_complete = False
+                    break
 
         frontier: list[tuple[float, float, list[dict[str, Any]]]] = []
         for length, depth, layout in sorted(candidates, key=lambda item: (item[0], item[1])):
@@ -179,6 +211,9 @@ def guillotine_patterns(
             ):
                 frontier.append((length, depth, layout))
         if frontier:
+            if len(frontier) > max_frontier_per_state:
+                frontier = frontier[:max_frontier_per_state]
+                composition_complete = False
             states[count] = frontier
 
     patterns = []
@@ -197,7 +232,7 @@ def guillotine_patterns(
                 "unused_area_m2": board_length_m * board_depth_m - used_area,
             }
         )
-    return patterns, vectors_complete
+    return patterns, vectors_complete and composition_complete
 
 
 def unrestricted_pattern(

@@ -6,7 +6,7 @@ height is sawn.  This deliberately avoids replacing a curved taper profile with
 the linear-frustum approximation used in the earlier TreeMatching prototype.
 
 Example:
-    python tree_inventory.py --species "White pine" --scenario sampled
+    python -m workflow.tree_inventory --species "White pine" --scenario sampled
 """
 
 from __future__ import annotations

@@ -179,6 +179,77 @@ def compatibility_for_board(
     }
 
 
+def build_demand_types(requirements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Create conservative repeated-member demand types for cutting optimization.
+
+    Members only share a type when their role, element behaviour, unbraced
+    length, and demand vector agree to engineering precision. The stored
+    envelope remains safe, without unnecessarily upgrading a lightly loaded
+    member to the demand of a different member in the same chord.
+    """
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for requirement in requirements:
+        key = (
+            requirement.get("group"),
+            requirement.get("element_type"),
+            round(float(requirement["member_length_m"]), 6),
+            round(float(requirement["axial_tension_demand_kN"]), 6),
+            round(float(requirement["axial_compression_demand_kN"]), 6),
+            round(float(requirement["max_abs_bending_moment_demand_kNm"]), 6),
+            round(float(requirement["max_abs_shear_demand_kN"]), 6),
+        )
+        groups.setdefault(key, []).append(requirement)
+
+    demand_types = []
+    envelope_keys = (
+        "required_board_length_m",
+        "axial_tension_demand_kN",
+        "axial_compression_demand_kN",
+        "max_abs_bending_moment_demand_kNm",
+        "max_abs_shear_demand_kN",
+    )
+    for index, (key, members) in enumerate(sorted(groups.items(), key=lambda item: str(item[0])), 1):
+        first = members[0]
+        demand_types.append(
+            {
+                "demand_type_id": f"D{index:02d}",
+                "group": first.get("group"),
+                "element_type": first.get("element_type"),
+                "member_length_m": max(float(item["member_length_m"]) for item in members),
+                **{
+                    name: max(float(item[name]) for item in members)
+                    for name in envelope_keys
+                },
+                "quantity": len(members),
+                "member_ids": [item["member_id"] for item in members],
+            }
+        )
+    return demand_types
+
+
+def build_stock_types(boards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group physically interchangeable inventory boards for type screening."""
+    groups: dict[tuple[float, float, float], list[dict[str, Any]]] = {}
+    for board in boards:
+        key = (
+            round(float(board["length_m"]), 9),
+            round(float(board["width_m"]), 9),
+            round(float(board["thickness_m"]), 9),
+        )
+        groups.setdefault(key, []).append(board)
+    return [
+        {
+            "stock_type_id": f"S{index:03d}",
+            "length_m": key[0],
+            "width_m": key[1],
+            "thickness_m": key[2],
+            "quantity": len(items),
+            "board_ids": [item["id"] for item in items],
+        }
+        for index, (key, items) in enumerate(sorted(groups.items()), 1)
+    ]
+
+
 def build_compatibility_report(
     model: dict[str, Any],
     analysis: dict[str, Any],
@@ -215,14 +286,44 @@ def build_compatibility_report(
     if not boards:
         raise ValueError("Inventory has no retained physical boards")
 
+    demand_types = build_demand_types(requirements)
+    stock_types = build_stock_types(boards)
+    board_by_id = {board["id"]: board for board in boards}
+    type_assignments = []
+    for stock_type in stock_types:
+        representative = board_by_id[stock_type["board_ids"][0]]
+        for demand_type in demand_types:
+            check = compatibility_for_board(
+                representative,
+                {**demand_type, "member_id": demand_type["demand_type_id"]},
+                values_mpa,
+                effective_length_factor=effective_length_factor,
+            )
+            type_assignments.append(
+                {
+                    **check,
+                    "stock_type_id": stock_type["stock_type_id"],
+                    "demand_type_id": demand_type["demand_type_id"],
+                }
+            )
+
+    type_check_by_pair = {
+        (item["stock_type_id"], item["demand_type_id"]): item
+        for item in type_assignments
+    }
+    stock_type_by_board_id = {
+        board_id: stock_type
+        for stock_type in stock_types
+        for board_id in stock_type["board_ids"]
+    }
     assignments = [
-        compatibility_for_board(
-            board,
-            requirement,
-            values_mpa,
-            effective_length_factor=effective_length_factor,
-        )
-        for requirement in requirements
+        {
+            **type_check_by_pair[(stock_type_by_board_id[board["id"]]["stock_type_id"], demand_type["demand_type_id"])],
+            "board_id": board["id"],
+            "member_id": member_id,
+        }
+        for demand_type in demand_types
+        for member_id in demand_type["member_ids"]
         for board in boards
     ]
     feasible_by_member = {
@@ -236,7 +337,7 @@ def build_compatibility_report(
     }
 
     return {
-        "schema": "truss_board_compatibility_v1",
+        "schema": "truss_board_compatibility_v2",
         "status": "preliminary_screening_only",
         "topology": model.get("topology"),
         "source": {
@@ -255,6 +356,8 @@ def build_compatibility_report(
             "warning": "Uses provisional material values and unadjusted reference strengths. Deflection, connection, bearing, load-duration, moisture, repetitive-member, and NDS column-stability adjustments remain for later verification.",
         },
         "requirements": requirements,
+        "demand_types": demand_types,
+        "stock_types": stock_types,
         "boards": [
             {
                 "board_id": board["id"],
@@ -267,10 +370,13 @@ def build_compatibility_report(
             for board in boards
         ],
         "assignments": assignments,
+        "type_assignments": type_assignments,
         "feasible_board_ids_by_member": feasible_by_member,
         "summary": {
             "members": len(requirements),
+            "demand_types": len(demand_types),
             "physical_boards": len(boards),
+            "stock_types": len(stock_types),
             "candidate_pairs": len(assignments),
             "feasible_pairs": sum(item["feasible"] for item in assignments),
             "members_with_at_least_one_candidate": sum(

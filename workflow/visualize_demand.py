@@ -2,7 +2,7 @@
 
 Example:
     python visualize_demand.py
-    python visualize_demand.py --model-dir generated_models --output topology_demand.svg
+    python -m workflow.visualize_demand --model-dir outputs/models/current --output outputs/visualizations/topology_demand.svg
 """
 
 from __future__ import annotations
@@ -330,13 +330,13 @@ def main() -> None:
     parser.add_argument(
         "--model-dir",
         type=Path,
-        default=Path("generated_models"),
+        default=Path("outputs/models/current"),
         help="Directory containing topology JSON files and analysis_results.json",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("topology_demand.svg"),
+        default=Path("outputs/visualizations/topology_demand.svg"),
         help="SVG file to write",
     )
     args = parser.parse_args()

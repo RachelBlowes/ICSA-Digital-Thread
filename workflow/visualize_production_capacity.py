@@ -199,12 +199,21 @@ def draw_topology_capacity(axis: Any, model: dict[str, Any], report: dict[str, A
     axis.set_aspect("equal", adjustable="box")
     axis.axis("off")
     capacity = report.get("summary", {}).get("proved_feasible_truss_count", 0)
+    elapsed_seconds = report.get("summary", {}).get("production_capacity_seconds")
     status = report.get("status", "not evaluated")
+    maximum_proven = report.get("summary", {}).get(
+        "maximum_truss_count_proven", False
+    )
     name = model["topology"].replace("_", " ").title()
     accent = TEAL if capacity > 0 else RUST
     axis.text(0.02, 1.05, name, transform=axis.transAxes, color=INK, fontsize=10, fontweight="bold", va="bottom")
     axis.text(0.02, -0.14, f"capacity: {capacity} truss{'es' if capacity != 1 else ''}", transform=axis.transAxes, color=accent, fontsize=12, fontweight="bold")
-    axis.text(0.02, -0.30, status.replace("_", " "), transform=axis.transAxes, color=MUTED, fontsize=7.5)
+    proof_label = "maximum proven" if maximum_proven else "feasible lower bound"
+    if status != "completed":
+        proof_label = status.replace("_", " ")
+    axis.text(0.02, -0.30, proof_label, transform=axis.transAxes, color=MUTED, fontsize=7.5)
+    timing = "time: not recorded" if elapsed_seconds is None else f"time: {float(elapsed_seconds):.1f} s"
+    axis.text(0.02, -0.42, timing, transform=axis.transAxes, color=MUTED, fontsize=7.5)
     section_items = [
         f"{blank_type['type_id']} {blank_type['depth_m'] * 1000:.0f}×{blank_type['thickness_m'] * 1000:.0f}"
         for blank_type in blank_types
@@ -241,7 +250,7 @@ def render(
     draw_cutting_plan(cutting_axis, inventory, reports)
 
     figure.text(0.04, 0.535, "04  TOPOLOGY PRODUCTION COMPARISON", fontsize=13, fontweight="bold", color=INK)
-    figure.text(0.04, 0.512, "Capacity is a proved feasible lower bound under the current structural screen and restricted shelf/guillotine cutting model.", fontsize=9, color=MUTED)
+    figure.text(0.04, 0.512, "Each topology is optimized independently. Labels distinguish a proven maximum for the enumerated pattern pool from a time-limited feasible lower bound.", fontsize=9, color=MUTED)
 
     names = sorted(models)
     for index, topology_name in enumerate(names):
@@ -259,10 +268,10 @@ def render(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Render tree-to-truss production capacity.")
-    parser.add_argument("--inventory", type=Path, default=Path("generated_inventory/white_pine_sampled_inventory.json"))
-    parser.add_argument("--production-dir", type=Path, default=Path("generated_models/production_capacity"))
-    parser.add_argument("--model-dir", type=Path, default=Path("generated_models"))
-    parser.add_argument("--output", type=Path, default=Path("production_capacity_summary.png"))
+    parser.add_argument("--inventory", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.json"))
+    parser.add_argument("--production-dir", type=Path, default=Path("outputs/models/current/production_capacity"))
+    parser.add_argument("--model-dir", type=Path, default=Path("outputs/models/current"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.png"))
     args = parser.parse_args()
 
     inventory = load_json(args.inventory)

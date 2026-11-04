@@ -5,7 +5,7 @@ The species parameters are transcribed from Tables 1 and 2 of
 Field Forester*).  Diameters are outside-bark diameters.
 
 Example:
-    python tree_taper.py --stations 101 --output generated_trees.json
+    python -m workflow.tree_taper --stations 101 --output outputs/trees/generated_trees.json
 
 Use from Python:
     from tree_taper import comparison_tree_geometries
@@ -342,7 +342,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("generated_trees.json"),
+        default=Path("outputs/trees/generated_trees.json"),
         help="JSON file containing one sampled model per species",
     )
     args = parser.parse_args()

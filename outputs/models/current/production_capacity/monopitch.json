@@ -1,15 +1,23 @@
 {
-  "schema": "truss_production_capacity_v2",
+  "schema": "truss_production_capacity_v3",
   "topology": "monopitch",
-  "status": "no_feasible_truss_found",
-  "capacity_type": "proved_feasible_lower_bound_under_guillotine_pattern_pool",
+  "status": "completed",
+  "capacity_type": "proven_maximum_under_enumerated_pattern_pool",
   "assumptions": {
-    "packing_model": "nondominated guillotine patterns; grain direction follows member length",
+    "packing_model": "guillotine patterns",
     "member_multiplicity": "patterns allow repeated copies of every blank type",
+    "optimization": "one MILP maximizes complete trusses; a second MILP minimizes opened-board area at that count",
     "cut_kerf_m": 0.003175,
-    "warning": "A feasible result is valid for the enumerated guillotine pool. A failed next count may still become feasible under unrestricted 2D packing or if count-vector enumeration was capped."
+    "warning": "The maximum is relative to the enumerated pattern pool. If pattern enumeration was capped, untested layouts may permit more trusses."
   },
   "pattern_enumeration_complete_for_guillotine_pool": false,
+  "pattern_refinement": {
+    "model": "guillotine",
+    "added_non_guillotine_patterns": 0,
+    "unresolved_non_guillotine_vectors": 0,
+    "checked_non_guillotine_vectors": 0,
+    "check_cap_reached": false
+  },
   "blank_types": [
     {
       "type_id": "T01",
@@ -20,6 +28,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "V1"
+      ],
+      "demand_type_ids": [
+        "D11"
       ]
     },
     {
@@ -31,6 +42,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "V2"
+      ],
+      "demand_type_ids": [
+        "D12"
       ]
     },
     {
@@ -42,6 +56,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "V3"
+      ],
+      "demand_type_ids": [
+        "D13"
       ]
     },
     {
@@ -53,6 +70,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "V4"
+      ],
+      "demand_type_ids": [
+        "D14"
       ]
     },
     {
@@ -63,8 +83,12 @@
       "area_m2": 0.14943373765,
       "quantity_per_truss": 2,
       "member_ids": [
-        "BC2",
-        "BC3"
+        "BC3",
+        "BC2"
+      ],
+      "demand_type_ids": [
+        "D01",
+        "D04"
       ]
     },
     {
@@ -76,6 +100,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "BC1"
+      ],
+      "demand_type_ids": [
+        "D02"
       ]
     },
     {
@@ -87,6 +114,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "BC0"
+      ],
+      "demand_type_ids": [
+        "D03"
       ]
     },
     {
@@ -99,6 +129,10 @@
       "member_ids": [
         "TC2",
         "TC3"
+      ],
+      "demand_type_ids": [
+        "D08",
+        "D10"
       ]
     },
     {
@@ -111,6 +145,9 @@
       "member_ids": [
         "TC0",
         "TC1"
+      ],
+      "demand_type_ids": [
+        "D09"
       ]
     },
     {
@@ -122,6 +159,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "D1"
+      ],
+      "demand_type_ids": [
+        "D05"
       ]
     },
     {
@@ -133,6 +173,9 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "D2"
+      ],
+      "demand_type_ids": [
+        "D06"
       ]
     },
     {
@@ -144,27 +187,1435 @@
       "quantity_per_truss": 1,
       "member_ids": [
         "D3"
+      ],
+      "demand_type_ids": [
+        "D07"
       ]
     }
   ],
   "summary": {
-    "physical_boards": 11,
+    "physical_boards": 33,
+    "stock_groups": 18,
     "blank_types_per_truss": 12,
     "member_blanks_per_truss": 15,
-    "generated_patterns": 27764,
-    "total_board_area_m2": 7.978616567569568,
+    "generated_patterns": 17550,
+    "total_board_area_m2": 73.40988831363684,
     "one_truss_blank_area_m2": 2.794341623625555,
-    "area_upper_bound_trusses": 2,
-    "proved_feasible_truss_count": 0
+    "area_upper_bound_trusses": 26,
+    "proved_feasible_truss_count": 8,
+    "maximum_truss_count_proven": true,
+    "maximum_within_search_bound_proven": true,
+    "capacity_search_status": "optimal",
+    "capacity_search_upper_bound_trusses": 26,
+    "capacity_search_seconds": 4.260057399980724,
+    "production_capacity_seconds": 22.127459899988025
   },
   "runs": [
     {
-      "status": "infeasible_precheck",
-      "truss_count": 1,
-      "blank_types_without_pattern": [
-        "T07"
-      ]
+      "stage": "maximize_truss_count",
+      "status": "optimal",
+      "solver_message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
+      "truss_count": 8,
+      "search_upper_bound_trusses": 26,
+      "maximum_proven": true,
+      "reached_search_ceiling": false,
+      "mip_gap": 0.0,
+      "mip_dual_bound": -8.0,
+      "solve_seconds": 4.260057399980724
+    },
+    {
+      "stage": "minimize_opened_board_area",
+      "solve_seconds": 15.103750600013882,
+      "status": "time_limit_or_iteration_limit",
+      "solver_message": "Time limit reached. (HiGHS Status 13: Time limit reached)",
+      "truss_count": 8,
+      "objective_opened_board_area_m2": 70.00469202413079
     }
   ],
-  "best_solution": null
+  "best_solution": {
+    "status": "time_limit_or_iteration_limit",
+    "solver_message": "Time limit reached. (HiGHS Status 13: Time limit reached)",
+    "truss_count": 8,
+    "objective_opened_board_area_m2": 70.00469202413079,
+    "selected_patterns": [
+      {
+        "type_counts": {
+          "T04": 1,
+          "T05": 1,
+          "T06": 2
+        },
+        "layout": [
+          {
+            "type_id": "T06",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T06",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 3.10635,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          }
+        ],
+        "used_area_m2": 0.8113838707500001,
+        "unused_area_m2": 0.3739682152825219,
+        "stock_group_id": "S001",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_001",
+          "loblolly_pine_sampled_log_01_board_013"
+        ],
+        "stock_group_board_area_m2": 1.185352086032522,
+        "board_id": "loblolly_pine_sampled_log_01_board_001"
+      },
+      {
+        "type_counts": {
+          "T04": 1,
+          "T05": 1,
+          "T06": 2
+        },
+        "layout": [
+          {
+            "type_id": "T06",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T06",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 3.10635,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          }
+        ],
+        "used_area_m2": 0.8113838707500001,
+        "unused_area_m2": 0.3739682152825219,
+        "stock_group_id": "S001",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_001",
+          "loblolly_pine_sampled_log_01_board_013"
+        ],
+        "stock_group_board_area_m2": 1.185352086032522,
+        "board_id": "loblolly_pine_sampled_log_01_board_013"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.0646856122068757,
+        "stock_group_id": "S002",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_002",
+          "loblolly_pine_sampled_log_01_board_012"
+        ],
+        "stock_group_board_area_m2": 2.0808781122068756,
+        "board_id": "loblolly_pine_sampled_log_01_board_002"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.0646856122068757,
+        "stock_group_id": "S002",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_002",
+          "loblolly_pine_sampled_log_01_board_012"
+        ],
+        "stock_group_board_area_m2": 2.0808781122068756,
+        "board_id": "loblolly_pine_sampled_log_01_board_012"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.5703667251765627,
+        "stock_group_id": "S003",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_003",
+          "loblolly_pine_sampled_log_01_board_011"
+        ],
+        "stock_group_board_area_m2": 2.6008467251765626,
+        "board_id": "loblolly_pine_sampled_log_01_board_003"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.5703667251765627,
+        "stock_group_id": "S003",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_003",
+          "loblolly_pine_sampled_log_01_board_011"
+        ],
+        "stock_group_board_area_m2": 2.6008467251765626,
+        "board_id": "loblolly_pine_sampled_log_01_board_011"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.920470605798351,
+        "stock_group_id": "S004",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_004",
+          "loblolly_pine_sampled_log_01_board_010"
+        ],
+        "stock_group_board_area_m2": 2.950950605798351,
+        "board_id": "loblolly_pine_sampled_log_01_board_004"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.920470605798351,
+        "stock_group_id": "S004",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_004",
+          "loblolly_pine_sampled_log_01_board_010"
+        ],
+        "stock_group_board_area_m2": 2.950950605798351,
+        "board_id": "loblolly_pine_sampled_log_01_board_010"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 3.1714666862778635,
+        "stock_group_id": "S005",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_005",
+          "loblolly_pine_sampled_log_01_board_009"
+        ],
+        "stock_group_board_area_m2": 3.1876591862778634,
+        "board_id": "loblolly_pine_sampled_log_01_board_005"
+      },
+      {
+        "type_counts": {
+          "T09": 5,
+          "T11": 3,
+          "T12": 2
+        },
+        "layout": [
+          {
+            "type_id": "T11",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T11",
+            "x_m": 1.928175,
+            "y_m": 0.0,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.122379587,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.261258833,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T11",
+            "x_m": 0.0,
+            "y_m": 0.40013807900000004,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T09",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.122379587,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.285249171,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 3.85635,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 3.85635,
+            "y_m": 0.162869584,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 3.85635,
+            "y_m": 0.325739168,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          }
+        ],
+        "used_area_m2": 2.5522154870863223,
+        "unused_area_m2": 0.6354436991915411,
+        "stock_group_id": "S005",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_005",
+          "loblolly_pine_sampled_log_01_board_009"
+        ],
+        "stock_group_board_area_m2": 3.1876591862778634,
+        "board_id": "loblolly_pine_sampled_log_01_board_009"
+      },
+      {
+        "type_counts": {
+          "T09": 4,
+          "T10": 2,
+          "T11": 5,
+          "T12": 1
+        },
+        "layout": [
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T11",
+            "x_m": 0.0,
+            "y_m": 0.138879246,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T11",
+            "x_m": 0.0,
+            "y_m": 0.261258833,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T09",
+            "x_m": 0.0,
+            "y_m": 0.38363842000000004,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T11",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.0,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T11",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.122379587,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T11",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.244759174,
+            "length_m": 1.925,
+            "depth_m": 0.119204587
+          },
+          {
+            "type_id": "T09",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.367138761,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 4.102670344,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T10",
+            "x_m": 4.102670344,
+            "y_m": 0.162869584,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T10",
+            "x_m": 4.102670344,
+            "y_m": 0.271541642,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T09",
+            "x_m": 4.102670344,
+            "y_m": 0.3802137,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          }
+        ],
+        "used_area_m2": 2.8259945089848855,
+        "unused_area_m2": 0.5092099102166796,
+        "stock_group_id": "S006",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_006",
+          "loblolly_pine_sampled_log_01_board_008"
+        ],
+        "stock_group_board_area_m2": 3.335204419201565,
+        "board_id": "loblolly_pine_sampled_log_01_board_006"
+      },
+      {
+        "type_counts": {
+          "T09": 4,
+          "T10": 4,
+          "T12": 4
+        },
+        "layout": [
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.138879246,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.277758492,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T12",
+            "x_m": 0.0,
+            "y_m": 0.41663773800000004,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T09",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 3.7738349540000002,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T10",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.162869584,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T10",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.271541642,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T10",
+            "x_m": 3.9047213270000003,
+            "y_m": 0.162869584,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T10",
+            "x_m": 3.9047213270000003,
+            "y_m": 0.271541642,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T09",
+            "x_m": 2.1744953440000003,
+            "y_m": 0.3802137,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 3.7738349540000002,
+            "y_m": 0.3802137,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          }
+        ],
+        "used_area_m2": 2.9270201248758436,
+        "unused_area_m2": 0.40818429432572145,
+        "stock_group_id": "S006",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_01_board_006",
+          "loblolly_pine_sampled_log_01_board_008"
+        ],
+        "stock_group_board_area_m2": 3.335204419201565,
+        "board_id": "loblolly_pine_sampled_log_01_board_008"
+      },
+      {
+        "type_counts": {
+          "T03": 1,
+          "T04": 1,
+          "T05": 3
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 1.553175,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.10635,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.56192355385,
+        "unused_area_m2": 0.48787173237419834,
+        "stock_group_id": "S008",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_001",
+          "loblolly_pine_sampled_log_02_board_011"
+        ],
+        "stock_group_board_area_m2": 1.0497952862241984,
+        "board_id": "loblolly_pine_sampled_log_02_board_001"
+      },
+      {
+        "type_counts": {
+          "T03": 1,
+          "T04": 3,
+          "T05": 3
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T04",
+            "x_m": 1.553175,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T04",
+            "x_m": 3.10635,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T03",
+            "x_m": 4.659525,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.69963323565,
+        "unused_area_m2": 0.35016205057419836,
+        "stock_group_id": "S008",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_001",
+          "loblolly_pine_sampled_log_02_board_011"
+        ],
+        "stock_group_board_area_m2": 1.0497952862241984,
+        "board_id": "loblolly_pine_sampled_log_02_board_011"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 1.8643446873426346,
+        "stock_group_id": "S009",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_002",
+          "loblolly_pine_sampled_log_02_board_010"
+        ],
+        "stock_group_board_area_m2": 1.8805371873426346,
+        "board_id": "loblolly_pine_sampled_log_02_board_002"
+      },
+      {
+        "type_counts": {
+          "T07": 3
+        },
+        "layout": [
+          {
+            "type_id": "T07",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          },
+          {
+            "type_id": "T07",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          },
+          {
+            "type_id": "T07",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          }
+        ],
+        "used_area_m2": 1.3284143203499998,
+        "unused_area_m2": 0.5521228669926348,
+        "stock_group_id": "S009",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_002",
+          "loblolly_pine_sampled_log_02_board_010"
+        ],
+        "stock_group_board_area_m2": 1.8805371873426346,
+        "board_id": "loblolly_pine_sampled_log_02_board_010"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.324774373532932,
+        "stock_group_id": "S010",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_003",
+          "loblolly_pine_sampled_log_02_board_009"
+        ],
+        "stock_group_board_area_m2": 2.3409668735329316,
+        "board_id": "loblolly_pine_sampled_log_02_board_003"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.324774373532932,
+        "stock_group_id": "S010",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_003",
+          "loblolly_pine_sampled_log_02_board_009"
+        ],
+        "stock_group_board_area_m2": 2.3409668735329316,
+        "board_id": "loblolly_pine_sampled_log_02_board_009"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.602614664644351,
+        "stock_group_id": "S011",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_004",
+          "loblolly_pine_sampled_log_02_board_008"
+        ],
+        "stock_group_board_area_m2": 2.633094664644351,
+        "board_id": "loblolly_pine_sampled_log_02_board_004"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.602614664644351,
+        "stock_group_id": "S011",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_004",
+          "loblolly_pine_sampled_log_02_board_008"
+        ],
+        "stock_group_board_area_m2": 2.633094664644351,
+        "board_id": "loblolly_pine_sampled_log_02_board_008"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.779431910181269,
+        "stock_group_id": "S012",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_005",
+          "loblolly_pine_sampled_log_02_board_007"
+        ],
+        "stock_group_board_area_m2": 2.8099119101812686,
+        "board_id": "loblolly_pine_sampled_log_02_board_005"
+      },
+      {
+        "type_counts": {
+          "T02": 1
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.8,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.030480000000000004,
+        "unused_area_m2": 2.779431910181269,
+        "stock_group_id": "S012",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_005",
+          "loblolly_pine_sampled_log_02_board_007"
+        ],
+        "stock_group_board_area_m2": 2.8099119101812686,
+        "board_id": "loblolly_pine_sampled_log_02_board_007"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.876449578270063,
+        "stock_group_id": "S013",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_02_board_006"
+        ],
+        "stock_group_board_area_m2": 2.892642078270063,
+        "board_id": "loblolly_pine_sampled_log_02_board_006"
+      },
+      {
+        "type_counts": {
+          "T03": 3,
+          "T04": 1,
+          "T05": 3
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T03",
+            "x_m": 1.553175,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 2.73135,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.909525,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.6514585538500001,
+        "unused_area_m2": 0.2832756298656699,
+        "stock_group_id": "S014",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_001",
+          "loblolly_pine_sampled_log_03_board_009"
+        ],
+        "stock_group_board_area_m2": 0.93473418371567,
+        "board_id": "loblolly_pine_sampled_log_03_board_001"
+      },
+      {
+        "type_counts": {
+          "T03": 3,
+          "T04": 1,
+          "T05": 3
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          },
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.099583863,
+            "length_m": 1.55,
+            "depth_m": 0.044422478
+          },
+          {
+            "type_id": "T03",
+            "x_m": 1.553175,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 2.73135,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.909525,
+            "y_m": 0.099583863,
+            "length_m": 1.175,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.6514585538500001,
+        "unused_area_m2": 0.2832756298656699,
+        "stock_group_id": "S014",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_001",
+          "loblolly_pine_sampled_log_03_board_009"
+        ],
+        "stock_group_board_area_m2": 0.93473418371567,
+        "board_id": "loblolly_pine_sampled_log_03_board_009"
+      },
+      {
+        "type_counts": {
+          "T05": 1,
+          "T06": 2,
+          "T12": 1
+        },
+        "layout": [
+          {
+            "type_id": "T06",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T06",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T12",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 2.171320344,
+            "depth_m": 0.135704246
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.138879246,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          }
+        ],
+        "used_area_m2": 1.0371864199569807,
+        "unused_area_m2": 0.5084336859192369,
+        "stock_group_id": "S015",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_002",
+          "loblolly_pine_sampled_log_03_board_008"
+        ],
+        "stock_group_board_area_m2": 1.5456201058762176,
+        "board_id": "loblolly_pine_sampled_log_03_board_002"
+      },
+      {
+        "type_counts": {
+          "T05": 1,
+          "T06": 2,
+          "T08": 1
+        },
+        "layout": [
+          {
+            "type_id": "T06",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T06",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.191321062
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.10635,
+            "y_m": 0.122117677,
+            "length_m": 1.55,
+            "depth_m": 0.096408863
+          }
+        ],
+        "used_area_m2": 0.932381121496061,
+        "unused_area_m2": 0.6132389843801566,
+        "stock_group_id": "S015",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_002",
+          "loblolly_pine_sampled_log_03_board_008"
+        ],
+        "stock_group_board_area_m2": 1.5456201058762176,
+        "board_id": "loblolly_pine_sampled_log_03_board_008"
+      },
+      {
+        "type_counts": {
+          "T07": 3
+        },
+        "layout": [
+          {
+            "type_id": "T07",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          },
+          {
+            "type_id": "T07",
+            "x_m": 1.553175,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          },
+          {
+            "type_id": "T07",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          }
+        ],
+        "used_area_m2": 1.3284143203499998,
+        "unused_area_m2": 0.5481980389528296,
+        "stock_group_id": "S016",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_003",
+          "loblolly_pine_sampled_log_03_board_007"
+        ],
+        "stock_group_board_area_m2": 1.8766123593028294,
+        "board_id": "loblolly_pine_sampled_log_03_board_003"
+      },
+      {
+        "type_counts": {
+          "T07": 2,
+          "T08": 2,
+          "T10": 1
+        },
+        "layout": [
+          {
+            "type_id": "T10",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T08",
+            "x_m": 0.0,
+            "y_m": 0.108672058,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 0.0,
+            "y_m": 0.230789735,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T07",
+            "x_m": 1.730225983,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          },
+          {
+            "type_id": "T07",
+            "x_m": 3.283400983,
+            "y_m": 0.0,
+            "length_m": 1.55,
+            "depth_m": 0.285680499
+          }
+        ],
+        "used_area_m2": 1.44751252791463,
+        "unused_area_m2": 0.4290998313881995,
+        "stock_group_id": "S016",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_003",
+          "loblolly_pine_sampled_log_03_board_007"
+        ],
+        "stock_group_board_area_m2": 1.8766123593028294,
+        "board_id": "loblolly_pine_sampled_log_03_board_007"
+      },
+      {
+        "type_counts": {
+          "T01": 1
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 0.425,
+            "depth_m": 0.0381
+          }
+        ],
+        "used_area_m2": 0.016192500000000002,
+        "unused_area_m2": 2.0506711385607463,
+        "stock_group_id": "S017",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_004",
+          "loblolly_pine_sampled_log_03_board_006"
+        ],
+        "stock_group_board_area_m2": 2.066863638560746,
+        "board_id": "loblolly_pine_sampled_log_03_board_004"
+      },
+      {
+        "type_counts": {
+          "T08": 6,
+          "T09": 2
+        },
+        "layout": [
+          {
+            "type_id": "T09",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T09",
+            "x_m": 0.0,
+            "y_m": 0.162869584,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.59933961,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.19867922,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.59933961,
+            "y_m": 0.122117677,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.59933961,
+            "y_m": 0.244235354,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.19867922,
+            "y_m": 0.122117677,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.19867922,
+            "y_m": 0.244235354,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          }
+        ],
+        "used_area_m2": 1.6489102366553101,
+        "unused_area_m2": 0.41795340190543606,
+        "stock_group_id": "S017",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_004",
+          "loblolly_pine_sampled_log_03_board_006"
+        ],
+        "stock_group_board_area_m2": 2.066863638560746,
+        "board_id": "loblolly_pine_sampled_log_03_board_006"
+      },
+      {
+        "type_counts": {
+          "T08": 7,
+          "T09": 1,
+          "T10": 1
+        },
+        "layout": [
+          {
+            "type_id": "T10",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.727050983,
+            "depth_m": 0.105497058
+          },
+          {
+            "type_id": "T09",
+            "x_m": 0.0,
+            "y_m": 0.108672058,
+            "length_m": 1.59616461,
+            "depth_m": 0.159694584
+          },
+          {
+            "type_id": "T08",
+            "x_m": 0.0,
+            "y_m": 0.271541642,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.730225983,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.329565593,
+            "y_m": 0.0,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.730225983,
+            "y_m": 0.122117677,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 1.730225983,
+            "y_m": 0.244235354,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.329565593,
+            "y_m": 0.122117677,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          },
+          {
+            "type_id": "T08",
+            "x_m": 3.329565593,
+            "y_m": 0.244235354,
+            "length_m": 1.59616461,
+            "depth_m": 0.118942677
+          }
+        ],
+        "used_area_m2": 1.766062282634407,
+        "unused_area_m2": 0.3879329754007894,
+        "stock_group_id": "S018",
+        "stock_group_board_ids": [
+          "loblolly_pine_sampled_log_03_board_005"
+        ],
+        "stock_group_board_area_m2": 2.1539952580351964,
+        "board_id": "loblolly_pine_sampled_log_03_board_005"
+      }
+    ]
+  }
 }
