@@ -104,7 +104,10 @@ def render(trees: dict[str, dict[str, Any]], *, columns: int) -> str:
                 for station in reversed(stations)
             ]
             points = " ".join(f"{x:.2f},{y:.2f}" for x, y in right_profile + left_profile)
-            parts.append(f'<polygon points="{points}" fill="{fill}" stroke="{outline}" stroke-width="1.5"/>')
+            parts.append(
+                f'<polygon points="{points}" fill="{fill}" fill-opacity="0.5" '
+                f'stroke="{outline}" stroke-width="1"/>'
+            )
             parts.append(svg_line(center_x - 34, ground_y, center_x + 34, ground_y, stroke=GROUND, **{"stroke-width": "1.2"}))
 
             crown_y = ground_y - dimensions["crown_base_m"] * height_scale
