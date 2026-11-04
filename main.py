@@ -3,7 +3,8 @@
 Examples:
     python main.py
     python main.py --span 10 --rise-ratio 0.25 --top-chord-load 1.5 --bottom-chord-load 1.0
-    python main.py --topologies king_post howe fink --output-dir models/span_8
+    python main.py --tree-species "White pine" --tree-seed 3
+    python main.py --topologies king_post howe fink --skip-analysis
 """
 
 from __future__ import annotations
@@ -14,20 +15,35 @@ from pathlib import Path
 from typing import Any
 
 from topologies import TOPOLOGY_FACTORIES, make_topology
+from tree_inventory import make_tree_board_inventory
+from tree_taper import SPECIES, comparison_tree_geometries
 from truss_geometry import validate_model
-from visualize_topologies import render
+from visualize_topologies import render as render_topologies
+from visualize_tree_inventory import render as render_tree_inventory
+from visualize_trees import render as render_trees
 
 
 # ---------------------------------------------------------------------------
 # Project settings: edit these values, then run `python main.py`.
 # Command-line options remain available when you want a one-off variation.
 # ---------------------------------------------------------------------------
-SPAN_M = 8.0
+SPAN_M = 6.0
 RISE_SPAN_RATIO = 0.25
 TOP_CHORD_LOAD_KN_PER_M = 1.5
 BOTTOM_CHORD_LOAD_KN_PER_M = 1.0
 OUTPUT_DIR = Path("generated_models")
 VISUALIZATION_PATH = Path("topology_comparison.svg")
+DEMAND_VISUALIZATION_PATH = Path("topology_demand.svg")
+PRODUCTION_VISUALIZATION_PATH = Path("production_capacity_summary.png")
+TREE_SPECIES = "White pine"
+TREE_SEED = 37
+TREE_STATIONS = 101
+TREE_OUTPUT_PATH = Path("generated_trees.json")
+TREE_VISUALIZATION_PATH = Path("tree_samples.svg")
+INVENTORY_DIRECTORY = Path("generated_inventory")
+LOG_LENGTH_M = 6.0
+KERF_MM = 3.175
+BOARD_THICKNESS_MM = 38.1
 
 
 def build_models(
@@ -126,9 +142,227 @@ def write_analysis_results(
     return output_path
 
 
+def write_compatibility_reports(
+    models: dict[str, dict[str, Any]],
+    results: dict[str, dict[str, Any]],
+    inventory_path: Path,
+    output_dir: Path,
+    *,
+    trim_allowance_m: float,
+    effective_length_factor: float,
+) -> None:
+    """Write preliminary physical-board compatibility reports per topology."""
+    from member_compatibility import build_compatibility_report
+
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {}
+
+    for topology_name, model in models.items():
+        entry = results[topology_name]
+        if not entry["success"]:
+            summary[topology_name] = {"success": False, "error": entry["error"]}
+            continue
+        try:
+            report = build_compatibility_report(
+                model,
+                entry["result"],
+                inventory,
+                trim_allowance_m=trim_allowance_m,
+                effective_length_factor=effective_length_factor,
+            )
+            path = output_dir / f"{topology_name}.json"
+            path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            summary[topology_name] = {
+                "success": True,
+                "file": path.name,
+                **report["summary"],
+            }
+            print(
+                f"Compatibility {topology_name}: "
+                f"{report['summary']['members_with_at_least_one_candidate']}/"
+                f"{report['summary']['members']} members have a candidate"
+            )
+        except Exception as exc:
+            summary[topology_name] = {"success": False, "error": str(exc)}
+            print(f"Compatibility {topology_name} failed: {exc}")
+
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+
+
+def write_assignment_reports(
+    topology_names: list[str],
+    compatibility_dir: Path,
+    output_dir: Path,
+) -> None:
+    """Solve the one-board-per-member MILP for every compatibility report."""
+    from board_assignment import solve_assignment
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {}
+    for topology_name in topology_names:
+        compatibility_path = compatibility_dir / f"{topology_name}.json"
+        if not compatibility_path.is_file():
+            continue
+        try:
+            compatibility = json.loads(compatibility_path.read_text(encoding="utf-8"))
+            assignment = solve_assignment(compatibility)
+            path = output_dir / f"{topology_name}.json"
+            path.write_text(json.dumps(assignment, indent=2), encoding="utf-8")
+            summary[topology_name] = {
+                "status": assignment["status"],
+                **assignment.get("summary", {}),
+            }
+            print(f"Assignment {topology_name}: {assignment['status']}")
+        except Exception as exc:
+            summary[topology_name] = {"status": "error", "error": str(exc)}
+            print(f"Assignment {topology_name} failed: {exc}")
+
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+
+
+def write_cutting_assignment_reports(
+    topology_names: list[str],
+    compatibility_dir: Path,
+    output_dir: Path,
+) -> None:
+    """Solve restricted multi-member cutting patterns for every topology."""
+    from cutting_assignment import solve_cutting_assignment
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {}
+    for topology_name in topology_names:
+        compatibility_path = compatibility_dir / f"{topology_name}.json"
+        if not compatibility_path.is_file():
+            continue
+        try:
+            compatibility = json.loads(compatibility_path.read_text(encoding="utf-8"))
+            result = solve_cutting_assignment(compatibility)
+            path = output_dir / f"{topology_name}.json"
+            path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            summary[topology_name] = {
+                "status": result["status"],
+                "pattern_pool_complete": result["pattern_pool_complete"],
+                **result["summary"],
+            }
+            print(f"Cutting assignment {topology_name}: {result['status']}")
+        except Exception as exc:
+            summary[topology_name] = {"status": "error", "error": str(exc)}
+            print(f"Cutting assignment {topology_name} failed: {exc}")
+
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+
+
+def write_production_capacity_reports(
+    topology_names: list[str],
+    compatibility_dir: Path,
+    output_dir: Path,
+    *,
+    maximum_trusses: int | None,
+) -> None:
+    """Calculate finite-inventory repeated-truss capacity per topology."""
+    from production_capacity import evaluate_production_capacity
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {}
+    for topology_name in topology_names:
+        compatibility_path = compatibility_dir / f"{topology_name}.json"
+        if not compatibility_path.is_file():
+            continue
+        try:
+            compatibility = json.loads(compatibility_path.read_text(encoding="utf-8"))
+            report = evaluate_production_capacity(
+                compatibility,
+                maximum_trusses=maximum_trusses,
+            )
+            path = output_dir / f"{topology_name}.json"
+            path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            summary[topology_name] = {
+                "status": report["status"],
+                "capacity_type": report["capacity_type"],
+                **report["summary"],
+            }
+            print(
+                f"Production capacity {topology_name}: "
+                f"{report['summary']['proved_feasible_truss_count']}"
+            )
+        except Exception as exc:
+            summary[topology_name] = {"status": "error", "error": str(exc)}
+            print(f"Production capacity {topology_name} failed: {exc}")
+
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2), encoding="utf-8"
+    )
+
+
+def inventory_paths(species_name: str) -> tuple[Path, Path]:
+    """Return stable, readable default paths for one sampled-tree inventory."""
+    stem = species_name.lower().replace(" ", "_").replace("-", "_")
+    inventory_path = INVENTORY_DIRECTORY / f"{stem}_sampled_inventory.json"
+    visualization_path = INVENTORY_DIRECTORY / f"{stem}_sampled_inventory.png"
+    return inventory_path, visualization_path
+
+
+def generate_tree_inventory(
+    *,
+    species_name: str,
+    seed: int | None,
+    stations: int,
+    tree_output: Path,
+    tree_visualization_output: Path,
+    inventory_output: Path,
+    inventory_visualization_output: Path,
+    log_length_m: float,
+    kerf_mm: float,
+    board_thickness_mm: float,
+) -> Path:
+    """Sample the selected tree, write its board inventory, and render a sheet."""
+    trees = comparison_tree_geometries(seed=seed, stations=stations)
+    tree_output.parent.mkdir(parents=True, exist_ok=True)
+    tree_output.write_text(json.dumps(trees, indent=2), encoding="utf-8")
+    tree_svg = render_trees(trees, columns=4)
+    tree_visualization_output.parent.mkdir(parents=True, exist_ok=True)
+    tree_visualization_output.write_text(tree_svg, encoding="utf-8")
+
+    sampled_tree = trees[species_name]["sampled"]
+    inventory = make_tree_board_inventory(
+        sampled_tree,
+        species_name=species_name,
+        scenario="sampled",
+        log_length_m=log_length_m,
+        kerf_mm=kerf_mm,
+        thickness_mm=board_thickness_mm,
+    )
+    inventory_output.parent.mkdir(parents=True, exist_ok=True)
+    inventory_output.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+    render_tree_inventory(inventory, inventory_visualization_output)
+
+    dimensions = sampled_tree["sampled_dimensions"]
+    print(
+        "Sampled tree: "
+        f"{species_name}; DBH {dimensions['dbh_cm']:.1f} cm; "
+        f"height {dimensions['total_height_m']:.2f} m; "
+        f"crown base {dimensions['crown_base_m']:.2f} m"
+    )
+    print(f"Updated tree visualization: {tree_visualization_output.resolve()}")
+    print(
+        f"Saved inventory: {inventory_output.resolve()} "
+        f"({inventory['summary']['boards']} boards from "
+        f"{inventory['summary']['logs']} logs)"
+    )
+    print(f"Updated inventory visualization: {inventory_visualization_output.resolve()}")
+    return inventory_output
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate a consistent batch of Karamba-ready truss models."
+        description="Generate trusses, Karamba demands, and one sampled-tree inventory."
     )
     parser.add_argument(
         "--topologies",
@@ -171,11 +405,146 @@ def main() -> None:
         help="SVG comparison sheet to overwrite after model generation",
     )
     parser.add_argument(
+        "--demand-visualization-output",
+        type=Path,
+        default=DEMAND_VISUALIZATION_PATH,
+        help="SVG demand sheet written after successful Karamba analysis",
+    )
+    parser.add_argument(
+        "--compatibility-output-dir",
+        type=Path,
+        default=None,
+        help="Directory for preliminary board-to-member compatibility reports",
+    )
+    parser.add_argument(
+        "--trim-allowance-m",
+        type=float,
+        default=0.05,
+        help="Extra physical board length required beyond a member length",
+    )
+    parser.add_argument(
+        "--effective-length-factor",
+        type=float,
+        default=1.0,
+        help="Pin-ended Euler-buckling effective-length factor used for screening",
+    )
+    parser.add_argument(
+        "--assignment-output-dir",
+        type=Path,
+        default=None,
+        help="Directory for one-board-per-member HiGHS assignment results",
+    )
+    parser.add_argument(
+        "--cutting-output-dir",
+        type=Path,
+        default=None,
+        help="Directory for multi-member shelf-pattern cutting assignments",
+    )
+    parser.add_argument(
+        "--production-capacity-output-dir",
+        type=Path,
+        default=None,
+        help="Directory for repeated-truss inventory-capacity reports",
+    )
+    parser.add_argument(
+        "--production-visualization-output",
+        type=Path,
+        default=PRODUCTION_VISUALIZATION_PATH,
+        help="PNG dashboard combining logs, cutting plans, and topology capacity",
+    )
+    parser.add_argument(
+        "--maximum-trusses",
+        type=int,
+        default=None,
+        help="Optional search cap for repeated-truss production capacity",
+    )
+    parser.add_argument(
+        "--tree-species",
+        choices=sorted(SPECIES),
+        default=TREE_SPECIES,
+        help="Species from which to generate the sampled board inventory",
+    )
+    parser.add_argument(
+        "--tree-seed",
+        type=int,
+        default=TREE_SEED,
+        help="Random seed for reproducible tree sampling",
+    )
+    parser.add_argument(
+        "--tree-stations",
+        type=int,
+        default=TREE_STATIONS,
+        help="Stem stations used when writing the taper-model tree geometry",
+    )
+    parser.add_argument(
+        "--tree-output",
+        type=Path,
+        default=TREE_OUTPUT_PATH,
+        help="JSON output containing the sampled tree geometry catalogue",
+    )
+    parser.add_argument(
+        "--tree-visualization-output",
+        type=Path,
+        default=TREE_VISUALIZATION_PATH,
+        help="SVG tree min/sample/max comparison updated from the selected seed",
+    )
+    parser.add_argument(
+        "--inventory-output",
+        type=Path,
+        default=None,
+        help="Board-inventory JSON output (default derives from --tree-species)",
+    )
+    parser.add_argument(
+        "--inventory-visualization-output",
+        type=Path,
+        default=None,
+        help="Board-inventory PNG output (default derives from --tree-species)",
+    )
+    parser.add_argument(
+        "--log-length",
+        type=float,
+        default=LOG_LENGTH_M,
+        help="Maximum log length in metres",
+    )
+    parser.add_argument(
+        "--kerf-mm",
+        type=float,
+        default=KERF_MM,
+        help="Saw kerf in millimetres",
+    )
+    parser.add_argument(
+        "--board-thickness-mm",
+        type=float,
+        default=BOARD_THICKNESS_MM,
+        help="Rough board thickness in millimetres",
+    )
+    parser.add_argument(
         "--skip-analysis",
         action="store_true",
         help="Generate JSON and the SVG only; do not call Rhino.Compute/Karamba",
     )
     args = parser.parse_args()
+
+    default_inventory, default_inventory_visualization = inventory_paths(
+        args.tree_species
+    )
+    inventory_output = args.inventory_output or default_inventory
+    inventory_visualization_output = (
+        args.inventory_visualization_output or default_inventory_visualization
+    )
+
+    inventory_path = generate_tree_inventory(
+        species_name=args.tree_species,
+        seed=args.tree_seed,
+        stations=args.tree_stations,
+        tree_output=args.tree_output,
+        tree_visualization_output=args.tree_visualization_output,
+        inventory_output=inventory_output,
+        inventory_visualization_output=inventory_visualization_output,
+        log_length_m=args.log_length,
+        kerf_mm=args.kerf_mm,
+        board_thickness_mm=args.board_thickness_mm,
+    )
 
     models = build_models(
         args.topologies,
@@ -187,7 +556,7 @@ def main() -> None:
     write_models(models, args.output_dir)
     print(f"Wrote {len(models)} model(s) to {args.output_dir.resolve()}")
 
-    svg = render(list(models.values()), labels=False, columns=3)
+    svg = render_topologies(list(models.values()), labels=False, columns=3)
     args.visualization_output.write_text(svg, encoding="utf-8")
     print(f"Updated visualization: {args.visualization_output.resolve()}")
 
@@ -202,6 +571,73 @@ def main() -> None:
         f"Saved analysis results: {results_path.resolve()} "
         f"({completed}/{len(results)} topology analyses succeeded)"
     )
+
+    compatibility_output_dir = (
+        args.compatibility_output_dir or args.output_dir / "compatibility"
+    )
+    write_compatibility_reports(
+        models,
+        results,
+        inventory_path,
+        compatibility_output_dir,
+        trim_allowance_m=args.trim_allowance_m,
+        effective_length_factor=args.effective_length_factor,
+    )
+    assignment_output_dir = args.assignment_output_dir or args.output_dir / "assignments"
+    write_assignment_reports(
+        list(models), compatibility_output_dir, assignment_output_dir
+    )
+    cutting_output_dir = args.cutting_output_dir or args.output_dir / "cutting_assignments"
+    write_cutting_assignment_reports(
+        list(models), compatibility_output_dir, cutting_output_dir
+    )
+    production_capacity_output_dir = (
+        args.production_capacity_output_dir or args.output_dir / "production_capacity"
+    )
+    write_production_capacity_reports(
+        list(models),
+        compatibility_output_dir,
+        production_capacity_output_dir,
+        maximum_trusses=args.maximum_trusses,
+    )
+    from visualize_production_capacity import render as render_production_capacity
+
+    inventory_for_visualization = json.loads(
+        inventory_path.read_text(encoding="utf-8")
+    )
+    production_reports = {
+        topology_name: json.loads(
+            (production_capacity_output_dir / f"{topology_name}.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for topology_name in models
+        if (production_capacity_output_dir / f"{topology_name}.json").is_file()
+    }
+    render_production_capacity(
+        inventory_for_visualization,
+        production_reports,
+        models,
+        args.production_visualization_output,
+    )
+    print(
+        "Updated production-capacity visualization: "
+        f"{args.production_visualization_output.resolve()}"
+    )
+
+    if completed:
+        # Import lazily: topology/inventory generation remains available without
+        # the optional demand-visualization dependencies.
+        from visualize_demand import load_inputs, render as render_demand
+
+        demand_svg = render_demand(load_inputs(args.output_dir))
+        args.demand_visualization_output.write_text(demand_svg, encoding="utf-8")
+        print(
+            "Updated demand visualization: "
+            f"{args.demand_visualization_output.resolve()}"
+        )
+    else:
+        print("Skipped demand visualization because no topology analysis succeeded.")
 
 
 if __name__ == "__main__":

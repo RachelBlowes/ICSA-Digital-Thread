@@ -1,0 +1,339 @@
+"""Create board-to-member feasibility data for the future assignment MILP.
+
+This is a preliminary structural screen, not a construction-ready wood design.
+It combines Karamba reference demands with physical board dimensions and the
+project's provisional material record.  The resulting compatibility matrix is
+the input to the later HiGHS assignment model.
+
+Example:
+    python member_compatibility.py --topology fan
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+
+DEFAULT_MODEL_DIR = Path("generated_models")
+DEFAULT_INVENTORY = Path("generated_inventory/white_pine_sampled_inventory.json")
+DEFAULT_TRIM_ALLOWANCE_M = 0.05
+DEFAULT_EFFECTIVE_LENGTH_FACTOR = 1.0
+
+
+def member_length_m(member: dict[str, Any], nodes: dict[str, list[float]]) -> float:
+    """Return the straight member length from its two model nodes."""
+    start = nodes[member["start_node"]]
+    end = nodes[member["end_node"]]
+    return math.dist(start, end)
+
+
+def maximum_absolute(demand: dict[str, Any], key: str) -> float:
+    """Read sampled demand data without treating an absent result as zero."""
+    if key not in demand:
+        raise ValueError(
+            f"Member {demand.get('member_id', '<unknown>')!r} has no {key!r} data. "
+            "Rerun Karamba after connecting the result-export input."
+        )
+    samples = demand[key]
+    if not samples:
+        raise ValueError(
+            f"Member {demand.get('member_id', '<unknown>')!r} has an empty {key!r} list."
+        )
+    return max(abs(float(value)) for value in samples)
+
+
+def material_design_values(inventory: dict[str, Any]) -> dict[str, float]:
+    """Load the currently selected material record in MPa (N/mm²)."""
+    values = inventory.get("material", {}).get("reference_design_values_MPa", {})
+    required = {
+        "Fb_bending",
+        "Ft_tension_parallel",
+        "Fv_shear_parallel",
+        "Fc_compression_parallel",
+        "E",
+    }
+    missing = sorted(required.difference(values))
+    if missing:
+        raise ValueError(
+            "Inventory material record is missing MPa design values: "
+            + ", ".join(missing)
+        )
+    return {name: float(values[name]) for name in required}
+
+
+def board_capacities(
+    board: dict[str, Any],
+    *,
+    member_length_m: float,
+    values_mpa: dict[str, float],
+    effective_length_factor: float,
+) -> dict[str, float]:
+    """Return preliminary strong-axis board capacities in kN and kN·m.
+
+    The board's milled width is used as its in-plane depth and its thickness as
+    the out-of-plane breadth. Compression uses the lesser of crushing capacity
+    and Euler buckling about the board's weaker centroidal axis, assuming a
+    pin-ended unbraced member (K = 1 by default).
+    """
+    breadth_m = float(board["thickness_m"])
+    depth_m = float(board["width_m"])
+    area_m2 = breadth_m * depth_m
+    section_modulus_m3 = breadth_m * depth_m**2 / 6.0
+    inertia_strong_m4 = breadth_m * depth_m**3 / 12.0
+    inertia_weak_m4 = depth_m * breadth_m**3 / 12.0
+    inertia_min_m4 = min(inertia_strong_m4, inertia_weak_m4)
+    effective_length_m = effective_length_factor * member_length_m
+
+    tension_kN = values_mpa["Ft_tension_parallel"] * 1_000.0 * area_m2
+    crushing_kN = values_mpa["Fc_compression_parallel"] * 1_000.0 * area_m2
+    euler_kN = (
+        math.pi**2
+        * values_mpa["E"]
+        * 1_000.0
+        * inertia_min_m4
+        / effective_length_m**2
+    )
+    bending_kNm = values_mpa["Fb_bending"] * 1_000.0 * section_modulus_m3
+    # For a rectangle, tau_max = 1.5 V / A.
+    shear_kN = values_mpa["Fv_shear_parallel"] * 1_000.0 * area_m2 / 1.5
+
+    return {
+        "area_m2": area_m2,
+        "section_modulus_m3": section_modulus_m3,
+        "inertia_strong_m4": inertia_strong_m4,
+        "inertia_weak_m4": inertia_weak_m4,
+        "tension_capacity_kN": tension_kN,
+        "compression_crushing_capacity_kN": crushing_kN,
+        "compression_euler_capacity_kN": euler_kN,
+        "compression_capacity_kN": min(crushing_kN, euler_kN),
+        "bending_capacity_kNm": bending_kNm,
+        "shear_capacity_kN": shear_kN,
+    }
+
+
+def member_requirement(
+    member: dict[str, Any],
+    demand: dict[str, Any],
+    nodes: dict[str, list[float]],
+    *,
+    trim_allowance_m: float,
+) -> dict[str, Any]:
+    """Collect the geometry and all absolute reference demands for one member."""
+    axial = float(demand["axial_force_kN"])
+    length_m = member_length_m(member, nodes)
+    return {
+        "member_id": member["id"],
+        "group": member.get("group"),
+        "element_type": member.get("element_type"),
+        "member_length_m": length_m,
+        "required_board_length_m": length_m + trim_allowance_m,
+        "axial_tension_demand_kN": max(axial, 0.0),
+        "axial_compression_demand_kN": max(-axial, 0.0),
+        "max_abs_bending_moment_demand_kNm": maximum_absolute(
+            demand, "bending_moment_kNm_samples"
+        ),
+        "max_abs_shear_demand_kN": maximum_absolute(
+            demand, "shear_force_kN_samples"
+        ),
+    }
+
+
+def compatibility_for_board(
+    board: dict[str, Any],
+    requirement: dict[str, Any],
+    values_mpa: dict[str, float],
+    *,
+    effective_length_factor: float,
+    tolerance: float = 1e-9,
+) -> dict[str, Any]:
+    """Evaluate one physical board against one truss-member requirement."""
+    capacities = board_capacities(
+        board,
+        member_length_m=float(requirement["member_length_m"]),
+        values_mpa=values_mpa,
+        effective_length_factor=effective_length_factor,
+    )
+    checks = {
+        "length": float(board["length_m"]) + tolerance
+        >= float(requirement["required_board_length_m"]),
+        "axial_tension": capacities["tension_capacity_kN"] + tolerance
+        >= float(requirement["axial_tension_demand_kN"]),
+        "axial_compression": capacities["compression_capacity_kN"] + tolerance
+        >= float(requirement["axial_compression_demand_kN"]),
+        "bending": capacities["bending_capacity_kNm"] + tolerance
+        >= float(requirement["max_abs_bending_moment_demand_kNm"]),
+        "shear": capacities["shear_capacity_kN"] + tolerance
+        >= float(requirement["max_abs_shear_demand_kN"]),
+    }
+    return {
+        "board_id": board["id"],
+        "member_id": requirement["member_id"],
+        "feasible": all(checks.values()),
+        "failed_checks": [name for name, passed in checks.items() if not passed],
+        "checks": checks,
+        "capacities": capacities,
+    }
+
+
+def build_compatibility_report(
+    model: dict[str, Any],
+    analysis: dict[str, Any],
+    inventory: dict[str, Any],
+    *,
+    trim_allowance_m: float = DEFAULT_TRIM_ALLOWANCE_M,
+    effective_length_factor: float = DEFAULT_EFFECTIVE_LENGTH_FACTOR,
+) -> dict[str, Any]:
+    """Build a complete physical-board by structural-member compatibility matrix."""
+    if trim_allowance_m < 0:
+        raise ValueError("trim allowance must not be negative")
+    if effective_length_factor <= 0:
+        raise ValueError("effective length factor must be positive")
+
+    nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
+    demands = {
+        item["member_id"]: item for item in analysis.get("member_demands", [])
+    }
+    missing = [member["id"] for member in model["members"] if member["id"] not in demands]
+    if missing:
+        raise ValueError("Analysis has no demand record for: " + ", ".join(missing))
+
+    values_mpa = material_design_values(inventory)
+    requirements = [
+        member_requirement(
+            member,
+            demands[member["id"]],
+            nodes,
+            trim_allowance_m=trim_allowance_m,
+        )
+        for member in model["members"]
+    ]
+    boards = inventory.get("boards", [])
+    if not boards:
+        raise ValueError("Inventory has no retained physical boards")
+
+    assignments = [
+        compatibility_for_board(
+            board,
+            requirement,
+            values_mpa,
+            effective_length_factor=effective_length_factor,
+        )
+        for requirement in requirements
+        for board in boards
+    ]
+    feasible_by_member = {
+        requirement["member_id"]: [
+            assignment["board_id"]
+            for assignment in assignments
+            if assignment["member_id"] == requirement["member_id"]
+            and assignment["feasible"]
+        ]
+        for requirement in requirements
+    }
+
+    return {
+        "schema": "truss_board_compatibility_v1",
+        "status": "preliminary_screening_only",
+        "topology": model.get("topology"),
+        "source": {
+            "material_id": inventory["material"]["id"],
+            "material_name": inventory["material"]["name"],
+            "inventory_species": inventory["source"]["tree_species"],
+        },
+        "material_design_values_MPa": values_mpa,
+        "milling": inventory.get("milling", {}),
+        "assumptions": {
+            "section_orientation": "milled board width is in-plane depth; board thickness is out-of-plane breadth",
+            "trim_allowance_m": trim_allowance_m,
+            "compression_model": "minimum of parallel-to-grain crushing and Euler buckling about weaker axis",
+            "effective_length_factor": effective_length_factor,
+            "column_end_condition": "pin-ended screening assumption",
+            "warning": "Uses provisional material values and unadjusted reference strengths. Deflection, connection, bearing, load-duration, moisture, repetitive-member, and NDS column-stability adjustments remain for later verification.",
+        },
+        "requirements": requirements,
+        "boards": [
+            {
+                "board_id": board["id"],
+                "source_log_id": board["source_log_id"],
+                "length_m": float(board["length_m"]),
+                "width_m": float(board["width_m"]),
+                "thickness_m": float(board["thickness_m"]),
+                "volume_m3": float(board["volume_m3"]),
+            }
+            for board in boards
+        ],
+        "assignments": assignments,
+        "feasible_board_ids_by_member": feasible_by_member,
+        "summary": {
+            "members": len(requirements),
+            "physical_boards": len(boards),
+            "candidate_pairs": len(assignments),
+            "feasible_pairs": sum(item["feasible"] for item in assignments),
+            "members_with_at_least_one_candidate": sum(
+                bool(board_ids) for board_ids in feasible_by_member.values()
+            ),
+            "members_without_candidates": [
+                member_id
+                for member_id, board_ids in feasible_by_member.items()
+                if not board_ids
+            ],
+        },
+    }
+
+
+def load_successful_analysis(results_path: Path, topology: str) -> dict[str, Any]:
+    """Read one successful topology result from main.py's batch-results JSON."""
+    batch = json.loads(results_path.read_text(encoding="utf-8"))
+    entry = batch.get(topology)
+    if not entry:
+        raise KeyError(f"Topology {topology!r} was not found in {results_path}")
+    if not entry.get("success"):
+        raise ValueError(f"Topology {topology!r} did not analyse successfully: {entry.get('error')}")
+    return entry["result"]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Build preliminary board-to-member compatibility data for one topology."
+    )
+    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR)
+    parser.add_argument("--topology", required=True)
+    parser.add_argument("--inventory", type=Path, default=DEFAULT_INVENTORY)
+    parser.add_argument("--trim-allowance-m", type=float, default=DEFAULT_TRIM_ALLOWANCE_M)
+    parser.add_argument(
+        "--effective-length-factor",
+        type=float,
+        default=DEFAULT_EFFECTIVE_LENGTH_FACTOR,
+    )
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args()
+
+    model_path = args.model_dir / f"{args.topology}.json"
+    model = json.loads(model_path.read_text(encoding="utf-8"))
+    analysis = load_successful_analysis(args.model_dir / "analysis_results.json", args.topology)
+    inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
+    report = build_compatibility_report(
+        model,
+        analysis,
+        inventory,
+        trim_allowance_m=args.trim_allowance_m,
+        effective_length_factor=args.effective_length_factor,
+    )
+    output = args.output or args.model_dir / "compatibility" / f"{args.topology}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    summary = report["summary"]
+    print(
+        f"Wrote {output.resolve()} — {summary['feasible_pairs']}/"
+        f"{summary['candidate_pairs']} feasible board-member pairs; "
+        f"{summary['members_with_at_least_one_candidate']}/"
+        f"{summary['members']} members have at least one candidate."
+    )
+
+
+if __name__ == "__main__":
+    main()

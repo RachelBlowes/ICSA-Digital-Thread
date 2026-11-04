@@ -1,0 +1,350 @@
+"""Estimate repeated-truss capacity from a finite board inventory.
+
+Geometrically identical member blanks are grouped, and each board pattern can
+contain repeated copies of a blank type.  SciPy/HiGHS chooses at most one valid
+depth-first shelf/guillotine pattern per physical board while meeting the
+required type quantities for one, two, and more identical trusses.
+
+Patterns are guillotine layouts; the reported count is exact for the enumerated
+guillotine pool, but remains a lower bound relative to unrestricted 2D packing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import lil_matrix
+
+from cutting_assignment import DEFAULT_MAX_PATTERNS_PER_BOARD, make_member_blanks, shelf_pack
+from guillotine_patterns import guillotine_patterns
+
+
+DEFAULT_COMPATIBILITY_DIR = Path("generated_models/compatibility")
+
+
+def make_blank_types(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
+    """Group members requiring the same length × structural-depth blank."""
+    thickness_m = float(compatibility["boards"][0]["thickness_m"])
+    groups: dict[tuple[float, float], list[dict[str, Any]]] = {}
+    for blank in make_member_blanks(compatibility):
+        key = (round(float(blank["length_m"]), 9), round(float(blank["depth_m"]), 9))
+        groups.setdefault(key, []).append(blank)
+
+    types = []
+    for index, ((length_m, depth_m), members) in enumerate(sorted(groups.items()), 1):
+        types.append(
+            {
+                "type_id": f"T{index:02d}",
+                "length_m": length_m,
+                "depth_m": depth_m,
+                "thickness_m": thickness_m,
+                "area_m2": length_m * depth_m,
+                "quantity_per_truss": len(members),
+                "member_ids": [member["member_id"] for member in members],
+            }
+        )
+    return types
+
+
+def generate_repeated_patterns_for_board(
+    board: dict[str, Any],
+    blank_types: list[dict[str, Any]],
+    *,
+    kerf_m: float,
+    max_patterns: int,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Enumerate valid shelf patterns with repeated blank-type copies."""
+    board_length = float(board["length_m"])
+    board_depth = float(board["width_m"])
+    board_area = board_length * board_depth
+    eligible = [
+        item for item in blank_types
+        if item["length_m"] <= board_length + 1e-9
+        and item["depth_m"] <= board_depth + 1e-9
+    ]
+    patterns: list[dict[str, Any]] = []
+    truncated = False
+
+    def visit(first_index: int, selected: list[dict[str, Any]], used_area: float) -> None:
+        nonlocal truncated
+        if truncated:
+            return
+        for index in range(first_index, len(eligible)):
+            blank = eligible[index]
+            next_area = used_area + float(blank["area_m2"])
+            if next_area > board_area + 1e-9:
+                continue
+            candidate = selected + [blank]
+            layout = shelf_pack(board, candidate, kerf_m=kerf_m)
+            if layout is None:
+                continue
+            patterns.append(
+                {
+                    "board_id": board["board_id"],
+                    "type_counts": dict(Counter(piece["type_id"] for piece in layout)),
+                    "layout": layout,
+                    "used_area_m2": next_area,
+                    "unused_area_m2": board_area - next_area,
+                }
+            )
+            if len(patterns) >= max_patterns:
+                truncated = True
+                return
+            # Reuse this index to permit another copy of the same type.
+            visit(index, candidate, next_area)
+            if truncated:
+                return
+
+    # Register every feasible singleton first. This makes the precheck robust
+    # if the later repeated-pattern recursion hits its per-board pattern cap.
+    for index, blank in enumerate(eligible):
+        layout = shelf_pack(board, [blank], kerf_m=kerf_m)
+        if layout is None:
+            continue
+        patterns.append(
+            {
+                "board_id": board["board_id"],
+                "type_counts": {blank["type_id"]: 1},
+                "layout": layout,
+                "used_area_m2": float(blank["area_m2"]),
+                "unused_area_m2": board_area - float(blank["area_m2"]),
+            }
+        )
+        if len(patterns) >= max_patterns:
+            return patterns, False
+
+    # Continue from each singleton. This permits repeated copies while avoiding
+    # duplicate singleton patterns.
+    for index, blank in enumerate(eligible):
+        visit(index, [blank], float(blank["area_m2"]))
+        if truncated:
+            break
+    return patterns, not truncated
+
+
+def generate_pattern_pool(
+    compatibility: dict[str, Any],
+    *,
+    max_patterns_per_board: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool, float]:
+    """Generate cached TreeMatching-style guillotine patterns per board size."""
+    blank_types = make_blank_types(compatibility)
+    kerf_m = float(compatibility.get("milling", {}).get("kerf_mm", 0.0)) / 1000.0
+    if kerf_m == 0.0:
+        kerf_m = 0.003175
+
+    total_board_area = sum(
+        float(board["length_m"]) * float(board["width_m"])
+        for board in compatibility["boards"]
+    )
+    one_truss_blank_area = sum(
+        item["area_m2"] * item["quantity_per_truss"] for item in blank_types
+    )
+    maximum_trusses_by_area = max(1, int(total_board_area // one_truss_blank_area))
+    feasible_members_by_board = {
+        board["board_id"]: {
+            assignment["member_id"]
+            for assignment in compatibility["assignments"]
+            if assignment["board_id"] == board["board_id"] and assignment["feasible"]
+        }
+        for board in compatibility["boards"]
+    }
+
+    patterns: list[dict[str, Any]] = []
+    complete = True
+    cache: dict[tuple[Any, ...], tuple[list[dict[str, Any]], bool]] = {}
+    for board in compatibility["boards"]:
+        eligible_types = [
+            blank_type
+            for blank_type in blank_types
+            # Conservative board-specific eligibility: a generic blank type
+            # may represent any of its listed members only when this board can
+            # satisfy every member in that type.
+            if set(blank_type["member_ids"]).issubset(
+                feasible_members_by_board[board["board_id"]]
+            )
+        ]
+        limits = [
+            maximum_trusses_by_area * int(blank_type["quantity_per_truss"])
+            for blank_type in eligible_types
+        ]
+        key = (
+            round(float(board["length_m"]), 9),
+            round(float(board["width_m"]), 9),
+            tuple(blank_type["type_id"] for blank_type in eligible_types),
+            tuple(limits),
+        )
+        if key not in cache:
+            cache[key] = guillotine_patterns(
+                eligible_types,
+                board_length_m=float(board["length_m"]),
+                board_depth_m=float(board["width_m"]),
+                kerf_m=kerf_m,
+                limits=limits,
+                max_count_vectors=max_patterns_per_board,
+            )
+        cached_patterns, board_complete = cache[key]
+        board_patterns = [{**pattern, "board_id": board["board_id"]} for pattern in cached_patterns]
+        patterns.extend(board_patterns)
+        complete = complete and board_complete
+    return patterns, blank_types, complete, kerf_m
+
+
+def solve_for_truss_count(
+    compatibility: dict[str, Any],
+    patterns: list[dict[str, Any]],
+    blank_types: list[dict[str, Any]],
+    truss_count: int,
+    *,
+    time_limit_s: float,
+) -> dict[str, Any]:
+    """Choose unique-board patterns supplying the requested truss count."""
+    boards = compatibility["boards"]
+    type_ids = [item["type_id"] for item in blank_types]
+    type_index = {type_id: index for index, type_id in enumerate(type_ids)}
+    board_ids = [board["board_id"] for board in boards]
+    board_index = {board_id: index for index, board_id in enumerate(board_ids)}
+    board_area = {
+        board["board_id"]: float(board["length_m"]) * float(board["width_m"])
+        for board in boards
+    }
+    missing = [
+        blank_type["type_id"] for blank_type in blank_types
+        if not any(pattern["type_counts"].get(blank_type["type_id"], 0) for pattern in patterns)
+    ]
+    if missing:
+        return {
+            "status": "infeasible_precheck",
+            "truss_count": truss_count,
+            "blank_types_without_pattern": missing,
+            "selected_patterns": [],
+        }
+
+    matrix = lil_matrix((len(type_ids) + len(board_ids), len(patterns)))
+    objective = np.empty(len(patterns))
+    for index, pattern in enumerate(patterns):
+        for type_id, quantity in pattern["type_counts"].items():
+            matrix[type_index[type_id], index] = quantity
+        matrix[len(type_ids) + board_index[pattern["board_id"]], index] = 1.0
+        objective[index] = board_area[pattern["board_id"]]
+
+    required = np.array(
+        [truss_count * int(item["quantity_per_truss"]) for item in blank_types],
+        dtype=float,
+    )
+    lower = np.concatenate((required, np.zeros(len(board_ids))))
+    # Exact demand is important for production capacity: surplus cuts consume
+    # finite stock and should not masquerade as part of a truss solution.
+    upper = np.concatenate((required, np.ones(len(board_ids))))
+    result = milp(
+        c=objective,
+        integrality=np.ones(len(patterns)),
+        bounds=Bounds(0.0, 1.0),
+        constraints=LinearConstraint(matrix.tocsr(), lower, upper),
+        options={"time_limit": time_limit_s},
+    )
+    names = {0: "optimal", 1: "time_limit_or_iteration_limit", 2: "infeasible", 3: "unbounded", 4: "solver_error"}
+    selected = [] if result.x is None else [
+        pattern for pattern, value in zip(patterns, result.x) if value > 0.5
+    ]
+    return {
+        "status": names.get(int(result.status), "unknown"),
+        "solver_message": result.message,
+        "truss_count": truss_count,
+        "objective_opened_board_area_m2": float(result.fun) if result.fun is not None else None,
+        "selected_patterns": selected,
+    }
+
+
+def evaluate_production_capacity(
+    compatibility: dict[str, Any],
+    *,
+    max_patterns_per_board: int = DEFAULT_MAX_PATTERNS_PER_BOARD,
+    time_limit_s: float = 60.0,
+    maximum_trusses: int | None = None,
+) -> dict[str, Any]:
+    """Find the largest sequentially feasible count of identical trusses."""
+    patterns, blank_types, pattern_enumeration_complete, kerf_m = generate_pattern_pool(
+        compatibility, max_patterns_per_board=max_patterns_per_board
+    )
+    total_board_area = sum(
+        float(board["length_m"]) * float(board["width_m"])
+        for board in compatibility["boards"]
+    )
+    one_truss_blank_area = sum(
+        item["area_m2"] * item["quantity_per_truss"] for item in blank_types
+    )
+    area_upper_bound = int(total_board_area // one_truss_blank_area)
+    search_limit = maximum_trusses if maximum_trusses is not None else area_upper_bound
+    runs = []
+    best: dict[str, Any] | None = None
+
+    for truss_count in range(1, search_limit + 1):
+        run = solve_for_truss_count(
+            compatibility, patterns, blank_types, truss_count, time_limit_s=time_limit_s
+        )
+        runs.append({key: value for key, value in run.items() if key != "selected_patterns"})
+        if run["status"] == "optimal":
+            best = run
+            continue
+        break
+
+    return {
+        "schema": "truss_production_capacity_v2",
+        "topology": compatibility.get("topology"),
+        "status": "completed" if best else "no_feasible_truss_found",
+        "capacity_type": "proved_feasible_lower_bound_under_guillotine_pattern_pool",
+        "assumptions": {
+            "packing_model": "nondominated guillotine patterns; grain direction follows member length",
+            "member_multiplicity": "patterns allow repeated copies of every blank type",
+            "cut_kerf_m": kerf_m,
+            "warning": "A feasible result is valid for the enumerated guillotine pool. A failed next count may still become feasible under unrestricted 2D packing or if count-vector enumeration was capped.",
+        },
+        "pattern_enumeration_complete_for_guillotine_pool": pattern_enumeration_complete,
+        "blank_types": blank_types,
+        "summary": {
+            "physical_boards": len(compatibility["boards"]),
+            "blank_types_per_truss": len(blank_types),
+            "member_blanks_per_truss": sum(item["quantity_per_truss"] for item in blank_types),
+            "generated_patterns": len(patterns),
+            "total_board_area_m2": total_board_area,
+            "one_truss_blank_area_m2": one_truss_blank_area,
+            "area_upper_bound_trusses": area_upper_bound,
+            "proved_feasible_truss_count": best["truss_count"] if best else 0,
+        },
+        "runs": runs,
+        "best_solution": best,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Calculate repeated-truss inventory capacity.")
+    parser.add_argument("--topology", required=True)
+    parser.add_argument("--compatibility-dir", type=Path, default=DEFAULT_COMPATIBILITY_DIR)
+    parser.add_argument("--max-patterns-per-board", type=int, default=DEFAULT_MAX_PATTERNS_PER_BOARD)
+    parser.add_argument("--time-limit-s", type=float, default=60.0)
+    parser.add_argument("--maximum-trusses", type=int, default=None)
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args()
+
+    compatibility = json.loads((args.compatibility_dir / f"{args.topology}.json").read_text(encoding="utf-8"))
+    report = evaluate_production_capacity(
+        compatibility,
+        max_patterns_per_board=args.max_patterns_per_board,
+        time_limit_s=args.time_limit_s,
+        maximum_trusses=args.maximum_trusses,
+    )
+    output = args.output or args.compatibility_dir / f"{args.topology}_production_capacity.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(f"Wrote {output.resolve()} — proved feasible production count: {report['summary']['proved_feasible_truss_count']}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,4 @@
-"""Render axial-force and bending-moment demand diagrams from Karamba results.
+"""Render axial-force, bending-moment, and shear-force diagrams from Karamba.
 
 Example:
     python visualize_demand.py
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
-from math import ceil, hypot
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,8 @@ TENSION_COLOR = "#2563eb"
 COMPRESSION_COLOR = "#dc2626"
 BENDING_POSITIVE_COLOR = "#F0E442"
 BENDING_NEGATIVE_COLOR = "#56B4E9"
+SHEAR_POSITIVE_COLOR = "#009E73"
+SHEAR_NEGATIVE_COLOR = "#CC79A7"
 GEOMETRY_COLOR = "#000000"
 TEXT_COLOR = "#0f172a"
 BACKGROUND = "#f8fafc"
@@ -61,10 +63,13 @@ def load_inputs(model_dir: Path) -> list[tuple[str, dict[str, Any], dict[str, An
     return data
 
 
-def demand_limits(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> tuple[float, float]:
+def demand_limits(
+    data: list[tuple[str, dict[str, Any], dict[str, Any]]],
+) -> tuple[float, float, float]:
     """Find shared diagram scales, so topology comparisons are meaningful."""
     axial_values = []
     bending_values = []
+    shear_values = []
 
     for _, _, result in data:
         for demand in result.get("member_demands", []):
@@ -73,17 +78,25 @@ def demand_limits(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> tup
                 abs(float(value))
                 for value in demand.get("bending_moment_kNm_samples", [])
             )
+            shear_values.extend(
+                abs(float(value))
+                for value in demand.get("shear_force_kN_samples", [])
+            )
 
-    return max(axial_values, default=1.0) or 1.0, max(bending_values, default=1.0) or 1.0
+    return (
+        max(axial_values, default=1.0) or 1.0,
+        max(bending_values, default=1.0) or 1.0,
+        max(shear_values, default=1.0) or 1.0,
+    )
 
 
 def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
-    """Create an SVG with axial and bending diagrams beside each topology."""
-    axial_limit, bending_limit = demand_limits(data)
-    panel_width = 510
+    """Create an SVG with axial, bending, and shear diagrams per topology."""
+    axial_limit, bending_limit, shear_limit = demand_limits(data)
+    panel_width = 400
     row_height = 270
-    header_height = 72
-    width = panel_width * 2
+    header_height = 84
+    width = panel_width * 3
     height = header_height + row_height * len(data)
 
     all_points = [
@@ -105,6 +118,7 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
         f'<text x="22" y="28" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="{TEXT_COLOR}">Topology demand comparison</text>',
         f'<line x1="310" y1="23" x2="334" y2="23" stroke="{TENSION_COLOR}" stroke-width="6"/><text x="341" y="28" font-family="Arial, sans-serif" font-size="11" fill="{TEXT_COLOR}">tension</text>',
         f'<line x1="410" y1="23" x2="434" y2="23" stroke="{COMPRESSION_COLOR}" stroke-width="6"/><text x="441" y="28" font-family="Arial, sans-serif" font-size="11" fill="{TEXT_COLOR}">compression</text>',
+        f'<text x="22" y="67" font-family="Arial, sans-serif" font-size="11" fill="#475569">Shear diagram offset scale: {shear_limit:.2f} kN maximum.</text>',
         f'<text x="22" y="51" font-family="Arial, sans-serif" font-size="11" fill="#475569">Axial line width scale: {axial_limit:.2f} kN maximum. Bending diagram offset scale: {bending_limit:.2f} kN·m maximum.</text>',
     ]
 
@@ -124,7 +138,7 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
             y = y_origin + 75 + (z_max - point[2]) * scale
             return x, y
 
-        for column, heading in enumerate(("Axial force", "Bending moment")):
+        for column, heading in enumerate(("Axial force", "Bending moment", "Shear force")):
             panel_x = column * panel_width
             parts.append(
                 f'<rect x="{panel_x + 7}" y="{y_origin + 7}" width="{panel_width - 14}" height="{row_height - 14}" rx="10" fill="#ffffff" stroke="#cbd5e1"/>'
@@ -203,6 +217,104 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
                 f'<polyline points="{point_text}" fill="none" stroke="{color}" stroke-width="2.5" stroke-linejoin="round"/>'
             )
 
+        # Shear diagram: baseline is every member; diagrams appear on beams.
+        # The sign convention is the local Karamba member-force convention.
+        for member_id, member in members.items():
+            start = project(nodes[member["start_node"]], 2)
+            end = project(nodes[member["end_node"]], 2)
+            parts.append(
+                svg_line(
+                    *start,
+                    *end,
+                    stroke=GEOMETRY_COLOR,
+                    **{"stroke-width": "2.2", "stroke-linecap": "round"},
+                )
+            )
+
+            samples = demands.get(member_id, {}).get("shear_force_kN_samples", [])
+            if member["element_type"] != "beam" or len(samples) < 2:
+                continue
+
+            dx = end[0] - start[0]
+            dy = end[1] - start[1]
+            length = hypot(dx, dy)
+            if length == 0:
+                continue
+
+            normal_x = -dy / length
+            normal_y = dx / length
+            # Choose the normal whose screen direction is upward. This makes
+            # positive shear consistently plot above the element axis.
+            if normal_y > 0:
+                normal_x = -normal_x
+                normal_y = -normal_y
+            offset_scale = 38.0 / shear_limit
+
+            def point_at(t: float, value: float) -> tuple[tuple[float, float], tuple[float, float]]:
+                """Return the member-axis point and the offset shear point."""
+                base = (start[0] + t * dx, start[1] + t * dy)
+                plotted = (
+                    base[0] + normal_x * value * offset_scale,
+                    base[1] + normal_y * value * offset_scale,
+                )
+                return base, plotted
+
+            values = [float(value) for value in samples]
+            sample_count = len(values)
+
+            # Draw each interval independently. If it crosses zero, split it
+            # at the interpolated zero point so positive and negative regions
+            # receive their own fill and line colour.
+            for index, (start_value, end_value) in enumerate(zip(values, values[1:])):
+                start_t = index / (sample_count - 1)
+                end_t = (index + 1) / (sample_count - 1)
+                interval_parts: list[tuple[float, float, float, float, str]] = []
+
+                if start_value >= 0.0 and end_value >= 0.0:
+                    interval_parts.append(
+                        (start_t, start_value, end_t, end_value, SHEAR_POSITIVE_COLOR)
+                    )
+                elif start_value <= 0.0 and end_value <= 0.0:
+                    interval_parts.append(
+                        (start_t, start_value, end_t, end_value, SHEAR_NEGATIVE_COLOR)
+                    )
+                else:
+                    zero_fraction = start_value / (start_value - end_value)
+                    zero_t = start_t + (end_t - start_t) * zero_fraction
+                    start_color = (
+                        SHEAR_POSITIVE_COLOR
+                        if start_value > 0.0
+                        else SHEAR_NEGATIVE_COLOR
+                    )
+                    end_color = (
+                        SHEAR_POSITIVE_COLOR
+                        if end_value > 0.0
+                        else SHEAR_NEGATIVE_COLOR
+                    )
+                    interval_parts.extend(
+                        [
+                            (start_t, start_value, zero_t, 0.0, start_color),
+                            (zero_t, 0.0, end_t, end_value, end_color),
+                        ]
+                    )
+
+                for t0, value0, t1, value1, color in interval_parts:
+                    base0, point0 = point_at(t0, value0)
+                    base1, point1 = point_at(t1, value1)
+                    polygon_text = " ".join(
+                        f"{x:.2f},{y:.2f}"
+                        for x, y in (base0, base1, point1, point0)
+                    )
+                    line_text = " ".join(
+                        f"{x:.2f},{y:.2f}" for x, y in (point0, point1)
+                    )
+                    parts.append(
+                        f'<polygon points="{polygon_text}" fill="{color}" fill-opacity="0.22"/>'
+                    )
+                    parts.append(
+                        f'<polyline points="{line_text}" fill="none" stroke="{color}" stroke-width="2.5" stroke-linejoin="round"/>'
+                    )
+
         parts.append(
             f'<text x="{22}" y="{y_origin + row_height - 18}" font-family="Arial, sans-serif" font-size="11" fill="#475569">Mass: {float(result.get("mass_kg", 0.0)):.1f} kg · max displacement: {float(result.get("max_displacement_cm", 0.0)):.3f} cm</text>'
         )
@@ -213,7 +325,7 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Render axial-force and bending-moment demand diagrams."
+        description="Render axial-force, bending-moment, and shear-force demand diagrams."
     )
     parser.add_argument(
         "--model-dir",
