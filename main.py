@@ -265,6 +265,9 @@ def write_production_capacity_reports(
     output_dir: Path,
     *,
     maximum_trusses: int | None,
+    packing_model: str,
+    non_guillotine_time_limit_s: float,
+    max_non_guillotine_checks: int | None,
 ) -> None:
     """Calculate finite-inventory repeated-truss capacity per topology."""
     from production_capacity import evaluate_production_capacity
@@ -280,6 +283,9 @@ def write_production_capacity_reports(
             report = evaluate_production_capacity(
                 compatibility,
                 maximum_trusses=maximum_trusses,
+                packing_model=packing_model,
+                non_guillotine_time_limit_s=non_guillotine_time_limit_s,
+                max_non_guillotine_checks=max_non_guillotine_checks,
             )
             path = output_dir / f"{topology_name}.json"
             path.write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -459,6 +465,24 @@ def main() -> None:
         help="Optional search cap for repeated-truss production capacity",
     )
     parser.add_argument(
+        "--packing-model",
+        choices=("guillotine", "non_guillotine"),
+        default="guillotine",
+        help="Cutting-pattern model for production capacity",
+    )
+    parser.add_argument(
+        "--non-guillotine-time-limit-s",
+        type=float,
+        default=0.5,
+        help="Per-pattern feasibility MILP limit when --packing-model non_guillotine",
+    )
+    parser.add_argument(
+        "--max-non-guillotine-checks",
+        type=int,
+        default=250,
+        help="Safety cap on non-guillotine pattern checks per board size (use a larger value for a deeper search)",
+    )
+    parser.add_argument(
         "--tree-species",
         choices=sorted(SPECIES),
         default=TREE_SPECIES,
@@ -599,6 +623,9 @@ def main() -> None:
         compatibility_output_dir,
         production_capacity_output_dir,
         maximum_trusses=args.maximum_trusses,
+        packing_model=args.packing_model,
+        non_guillotine_time_limit_s=args.non_guillotine_time_limit_s,
+        max_non_guillotine_checks=args.max_non_guillotine_checks,
     )
     from visualize_production_capacity import render as render_production_capacity
 

@@ -8,7 +8,12 @@ guillotine compositions within the enumerated count-vector limits.
 from __future__ import annotations
 
 import itertools
+from time import perf_counter
 from typing import Any
+
+import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import lil_matrix
 
 
 EPSILON = 1e-9
@@ -49,6 +54,30 @@ def _count_vectors(
 
     visit(0, 0.0)
     return sorted(vectors, key=lambda vector: (sum(vector), vector)), complete
+
+
+def count_vectors(
+    items: list[dict[str, Any]],
+    *,
+    board_length_m: float,
+    board_depth_m: float,
+    kerf_m: float,
+    limits: list[int],
+    max_count_vectors: int = 50_000,
+) -> tuple[list[tuple[int, ...]], bool]:
+    """Return all area-admissible packing count vectors within the chosen cap."""
+    packed_items = [
+        {
+            **item,
+            "packing_length_m": float(item["length_m"]) + kerf_m,
+            "packing_depth_m": float(item["depth_m"]) + kerf_m,
+        }
+        for item in items
+    ]
+    return _count_vectors(
+        packed_items, limits, board_length_m, board_depth_m,
+        max_vectors=max_count_vectors,
+    )
 
 
 def _partitions(count: tuple[int, ...]):
@@ -169,3 +198,83 @@ def guillotine_patterns(
             }
         )
     return patterns, vectors_complete
+
+
+def unrestricted_pattern(
+    items: list[dict[str, Any]],
+    count: tuple[int, ...],
+    *,
+    board_length_m: float,
+    board_depth_m: float,
+    kerf_m: float,
+    time_limit_s: float = 0.5,
+) -> tuple[list[dict[str, Any]] | None, int, float]:
+    """Test one count vector with a continuous, non-guillotine packing MILP.
+
+    Blanks retain grain direction: they may translate but not rotate. Kerf is
+    conservatively represented by padded rectangles; returned rectangles retain
+    the physical blank dimensions. Solver status 0 is feasible/optimal, 2 is
+    infeasible, and 1 means the time limit expired without a layout.
+    """
+    pieces = [
+        (index, float(item["length_m"]), float(item["depth_m"]))
+        for index, item in enumerate(items)
+        for _ in range(count[index])
+    ]
+    number = len(pieces)
+    if not number:
+        return [], 0, 0.0
+    pairs = list(itertools.combinations(range(number), 2))
+    size = 2 * number + 4 * len(pairs)
+    lower, upper = np.zeros(size), np.ones(size)
+    integrality = np.zeros(size)
+    padded = [(index, length + kerf_m, depth + kerf_m) for index, length, depth in pieces]
+    for index, (_, length, depth) in enumerate(padded):
+        upper[2 * index: 2 * index + 2] = [board_length_m - length, board_depth_m - depth]
+    if np.any(upper[:2 * number] < -EPSILON):
+        return None, 2, 0.0
+    integrality[2 * number:] = 1
+    rows: list[dict[int, float]] = []
+    rhs: list[float] = []
+    for pair_index, (left, right) in enumerate(pairs):
+        binary = 2 * number + 4 * pair_index
+        for first, second, dimension, extent, board_extent, offset in (
+            (left, right, 0, padded[left][1], board_length_m, 0),
+            (right, left, 0, padded[right][1], board_length_m, 1),
+            (left, right, 1, padded[left][2], board_depth_m, 2),
+            (right, left, 1, padded[right][2], board_depth_m, 3),
+        ):
+            rows.append({2 * first + dimension: 1, 2 * second + dimension: -1, binary + offset: board_extent})
+            rhs.append(board_extent - extent)
+        rows.append({binary + offset: -1 for offset in range(4)})
+        rhs.append(-1)
+    # Break interchangeable-piece symmetry cheaply.
+    for index in range(number - 1):
+        if pieces[index][0] == pieces[index + 1][0]:
+            rows.append({2 * index: 1, 2 * (index + 1): -1})
+            rhs.append(0)
+    matrix = lil_matrix((len(rows), size))
+    for row_index, values in enumerate(rows):
+        for column, value in values.items():
+            matrix[row_index, column] = value
+    started = perf_counter()
+    result = milp(
+        np.zeros(size), integrality=integrality,
+        bounds=Bounds(lower, upper),
+        constraints=LinearConstraint(matrix.tocsr(), -np.inf, np.asarray(rhs)),
+        options={"time_limit": time_limit_s},
+    )
+    elapsed = perf_counter() - started
+    if result.x is None:
+        return None, int(result.status), elapsed
+    layout = [
+        {
+            "type_id": items[type_index]["type_id"],
+            "x_m": float(result.x[2 * piece_index]),
+            "y_m": float(result.x[2 * piece_index + 1]),
+            "length_m": length,
+            "depth_m": depth,
+        }
+        for piece_index, (type_index, length, depth) in enumerate(pieces)
+    ]
+    return layout, int(result.status), elapsed

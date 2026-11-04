@@ -11,8 +11,8 @@ import compute_rhino3d.Grasshopper as gh
 import compute_rhino3d.Util
 
 
-PROJECT_DIR = Path(__file__).parent
-DEFINITION_PATH = PROJECT_DIR / "truss_evaluator.gh"
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+DEFINITION_PATH = PROJECT_DIR / "grasshopper" / "truss_evaluator.gh"
 
 # Hops starts this local service while Rhino/Grasshopper are open.
 compute_rhino3d.Util.url = "http://localhost:6500/"
@@ -82,7 +82,7 @@ def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    from truss_geometry import TOPOLOGY_FACTORIES, make_topology
+    from .truss_geometry import TOPOLOGY_FACTORIES, make_topology
 
     parser = argparse.ArgumentParser(description="Evaluate one reference truss topology.")
     parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="king_post")

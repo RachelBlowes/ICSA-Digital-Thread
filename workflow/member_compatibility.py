@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_MODEL_DIR = Path("generated_models")
-DEFAULT_INVENTORY = Path("generated_inventory/white_pine_sampled_inventory.json")
+DEFAULT_MODEL_DIR = Path("outputs/models/current")
+DEFAULT_INVENTORY = Path("outputs/inventory/current/white_pine_sampled_inventory.json")
 DEFAULT_TRIM_ALLOWANCE_M = 0.05
 DEFAULT_EFFECTIVE_LENGTH_FACTOR = 1.0
 

@@ -25,7 +25,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
 
-DEFAULT_COMPATIBILITY_DIR = Path("generated_models/compatibility")
+DEFAULT_COMPATIBILITY_DIR = Path("outputs/models/current/compatibility")
 DEFAULT_MAX_PATTERNS_PER_BOARD = 20_000
 
 

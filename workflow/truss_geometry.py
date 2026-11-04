@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from topologies import TOPOLOGY_FACTORIES, make_king_post, make_topology
+from .topologies import TOPOLOGY_FACTORIES, make_king_post, make_topology
 
 
 # Compatibility name for the existing evaluator script. New code should use

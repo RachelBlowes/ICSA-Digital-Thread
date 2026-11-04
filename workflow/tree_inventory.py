@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from tree_taper import taper_diameter_cm
+from .tree_taper import taper_diameter_cm
 
 
 PSI_TO_KN_PER_CM2 = 0.000689475729
@@ -227,7 +227,7 @@ def make_tree_board_inventory(
     return {
         "model_type": "plain_sawn_metric_tree_board_inventory",
         "source": {
-            "tree_model": "generated_trees.json",
+            "tree_model": "outputs/trees/generated_trees.json",
             "tree_species": species_name,
             "tree_scenario": scenario,
             "logging_geometry": "tree_taper.py Larsen simple-taper profile; 100-station conservative parallel-saw evaluation per log",
@@ -263,7 +263,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Convert a generated taper tree into a metric board inventory."
     )
-    parser.add_argument("--tree-file", type=Path, default=Path("generated_trees.json"))
+    parser.add_argument("--tree-file", type=Path, default=Path("outputs/trees/generated_trees.json"))
     parser.add_argument("--species", default="White pine")
     parser.add_argument("--scenario", choices=("minimum", "sampled", "maximum"), default="sampled")
     parser.add_argument("--log-length-m", type=float, default=6.0)
@@ -272,7 +272,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("generated_inventory/white_pine_sampled_inventory.json"),
+        default=Path("outputs/inventory/current/white_pine_sampled_inventory.json"),
     )
     args = parser.parse_args()
 
