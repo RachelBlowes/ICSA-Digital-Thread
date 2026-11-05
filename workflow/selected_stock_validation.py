@@ -8,6 +8,34 @@ from typing import Any
 from .member_compatibility import board_capacities, maximum_absolute
 
 
+def representative_blank_assignment(production: dict[str, Any]) -> dict[str, Any]:
+    """Allocate actual selected-pattern pieces to one complete truss's members."""
+    solution = production.get("best_solution") or {}
+    pieces_by_type: dict[str, list[dict[str, Any]]] = {}
+    for pattern in solution.get("selected_patterns", []):
+        for piece in pattern.get("layout", []):
+            pieces_by_type.setdefault(piece["type_id"], []).append({
+                "board_id": pattern["board_id"],
+                "x_m": piece["x_m"], "y_m": piece["y_m"],
+                **piece,
+            })
+    assignments = []
+    for blank_type in production.get("blank_types", []):
+        members = list(blank_type["member_ids"])
+        pieces = pieces_by_type.get(blank_type["type_id"], [])
+        if len(pieces) < len(members):
+            raise ValueError(f"Selected patterns do not contain one complete truss of {blank_type['type_id']}.")
+        for member_id, piece in zip(members, pieces):
+            assignments.append({
+                "member_id": member_id,
+                "board_id": piece["board_id"],
+                "blank_type_id": blank_type["type_id"],
+                "cut_location_m": {"x": piece["x_m"], "y": piece["y_m"]},
+                "section": {"in_plane_depth_m": float(piece["depth_m"]), "out_of_plane_breadth_m": float(blank_type["thickness_m"])},
+            })
+    return {"schema": "production_pattern_blank_assignment_v1", "assignments": assignments}
+
+
 def selected_stock_model(model: dict[str, Any], assignment: dict[str, Any]) -> dict[str, Any]:
     """Build a Karamba model with one stock section per assigned member."""
     selected = deepcopy(model)
@@ -33,7 +61,7 @@ def selected_stock_model(model: dict[str, Any], assignment: dict[str, Any]) -> d
     selected["stock_items"] = stock_items
     selected["selected_stock_validation"] = {
         "assignment_schema": assignment.get("schema"),
-        "section_source": "one-board-per-member assignment",
+        "section_source": "representative production-pattern blank assignment",
     }
     return selected
 

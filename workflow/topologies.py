@@ -11,13 +11,14 @@ from math import hypot
 from typing import Any, Callable
 
 
-REFERENCE_STOCK_ID = "REFERENCE_SPF_NO2_2X12"
+REFERENCE_STOCK_ID = "REFERENCE_SPF_NO2_2X6"
 REFERENCE_STOCK = {
     "id": REFERENCE_STOCK_ID,
     "section": {
         "shape": "filled_rectangular",
         "width_cm": 3.81,
-        "depth_cm": 28.575,
+        # Actual dressed 2x6: 1.5 x 5.5 in = 38.1 x 139.7 mm.
+        "depth_cm": 13.97,
     },
     "material": {
         "name": "SPF_No2_reference",

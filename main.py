@@ -33,7 +33,7 @@ from workflow.visualize_trees import render as render_trees
 SPAN_M = 6.0
 RISE_SPAN_RATIO = 0.25
 TOP_CHORD_LOAD_KN_PER_M = 1.5
-BOTTOM_CHORD_LOAD_KN_PER_M = 1.0
+BOTTOM_CHORD_LOAD_KN_PER_M = 0
 OUTPUT_DIR = Path("outputs/models/current")
 VISUALIZATION_PATH = Path("outputs/visualizations/topology_comparison.svg")
 DEMAND_VISUALIZATION_PATH = Path("outputs/visualizations/topology_demand.svg")
@@ -126,10 +126,24 @@ def analyze_models(models: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
     for topology_name, model in models.items():
         print(f"Analysing {topology_name}...")
         try:
+            result = evaluate_truss(model)
+            maximum_m = float(result["max_displacement_cm"]) / 100.0
+            limit_m = float(model["geometry"]["span_m"]) / 180.0
             results[topology_name] = {
                 "success": True,
-                "result": evaluate_truss(model),
+                "result": result,
+                "reference_deflection": {
+                    "maximum_m": maximum_m,
+                    "limit_m": limit_m,
+                    "limit": "span / 180",
+                    "passes": maximum_m <= limit_m,
+                },
             }
+            if maximum_m > limit_m:
+                print(
+                    f"  {topology_name} reference FEA deflection fails L/180: "
+                    f"{maximum_m * 1000:.1f} mm > {limit_m * 1000:.1f} mm"
+                )
         except Exception as exc:  # Keep the batch report useful on failures.
             results[topology_name] = {
                 "success": False,
@@ -269,24 +283,36 @@ def write_cutting_assignment_reports(
     )
 
 
-def write_selected_stock_validation_reports(models: dict[str, dict[str, Any]], compatibility_dir: Path, assignment_dir: Path, output_dir: Path) -> None:
-    """Run one Karamba validation per selected one-board assignment."""
+def write_selected_stock_validation_reports(models: dict[str, dict[str, Any]], compatibility_dir: Path, production_dir: Path, output_dir: Path) -> None:
+    """Validate representative trusses allocated from selected MILP cut patterns."""
     from workflow.karamba_evaluator import evaluate_truss
-    from workflow.selected_stock_validation import selected_stock_model, validate_selected_stock
+    from workflow.selected_stock_validation import representative_blank_assignment, selected_stock_model, validate_selected_stock
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
     for name, model in models.items():
-        assignment_path = assignment_dir / f"{name}.json"
+        production_path = production_dir / f"{name}.json"
         compatibility_path = compatibility_dir / f"{name}.json"
-        if not assignment_path.is_file() or not compatibility_path.is_file():
+        if not production_path.is_file() or not compatibility_path.is_file():
             continue
-        assignment = json.loads(assignment_path.read_text(encoding="utf-8"))
-        if assignment.get("status") != "optimal":
-            summary[name] = {"status": "skipped", "reason": "assignment is not optimal"}
+        production = json.loads(production_path.read_text(encoding="utf-8"))
+        if not production.get("best_solution"):
+            summary[name] = {"status": "skipped", "reason": "no feasible production plan"}
             continue
         try:
-            result = evaluate_truss(selected_stock_model(model, assignment))
-            report = validate_selected_stock(model, assignment, json.loads(compatibility_path.read_text(encoding="utf-8")), result)
+            compatibility = json.loads(compatibility_path.read_text(encoding="utf-8"))
+            source = dict(compatibility.get("source", {}))
+            assignment = representative_blank_assignment(production)
+            validation_model = selected_stock_model(model, assignment)
+            # Preserve the inventory/material identity on the standalone input
+            # file so a manual Karamba check cannot be mistaken for another
+            # species' run.
+            validation_model["selected_stock_validation"]["source"] = source
+            (output_dir / f"{name}_input.json").write_text(
+                json.dumps(validation_model, indent=2), encoding="utf-8"
+            )
+            result = evaluate_truss(validation_model)
+            report = validate_selected_stock(model, assignment, compatibility, result)
+            report["source"] = source
             (output_dir / f"{name}.json").write_text(json.dumps({**report, "analysis": result}, indent=2), encoding="utf-8")
             summary[name] = {"status": report["status"], **report["summary"], "deflection": report["deflection"]}
             print(f"Selected-stock validation {name}: {report['status']}")
@@ -334,6 +360,9 @@ def write_production_capacity_reports(
                     f"  {name}: {message}", flush=True
                 ),
             )
+            # Production capacity is derived from this exact inventory, so
+            # carry its species/material identity into the report too.
+            report["source"] = dict(compatibility.get("source", {}))
             path = output_dir / f"{topology_name}.json"
             path.write_text(json.dumps(report, indent=2), encoding="utf-8")
             summary[topology_name] = {
@@ -703,12 +732,6 @@ def main() -> None:
     write_assignment_reports(
         list(models), compatibility_output_dir, assignment_output_dir
     )
-    write_selected_stock_validation_reports(
-        models,
-        compatibility_output_dir,
-        assignment_output_dir,
-        args.output_dir / "selected_stock_validation",
-    )
     if args.include_cutting_assignment:
         cutting_output_dir = (
             args.cutting_output_dir or args.output_dir / "cutting_assignments"
@@ -734,6 +757,12 @@ def main() -> None:
         max_non_guillotine_checks=args.max_non_guillotine_checks,
         max_production_patterns=args.max_production_patterns,
         production_time_limit_s=args.production_time_limit_s,
+    )
+    write_selected_stock_validation_reports(
+        models,
+        compatibility_output_dir,
+        production_capacity_output_dir,
+        args.output_dir / "selected_stock_validation",
     )
     from workflow.visualize_production_capacity import render as render_production_capacity
 
