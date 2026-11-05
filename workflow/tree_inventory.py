@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from .tree_taper import taper_diameter_cm
+from .species_materials import material_for_species
+from .nds_materials import material_for_species as nds_material_for_species
 
 
 PSI_TO_KN_PER_CM2 = 0.000689475729
@@ -151,12 +153,21 @@ def make_tree_board_inventory(
     kerf_mm: float = 3.175,
     thickness_mm: float = 38.1,
     material: dict[str, Any] | None = None,
+    material_source: str = "wood_handbook",
 ) -> dict[str, Any]:
     """Saw the below-crown stem into physical boards in metric units."""
     if min(log_length_m, kerf_mm, thickness_mm) <= 0:
         raise ValueError("log length, kerf, and thickness must be positive")
 
-    material = material or SPF_NO1_PROVISIONAL
+    # Species-specific Wood Handbook clear-wood properties drive both the FEA
+    # reference model and the preliminary cutting screen.
+    if material is None:
+        if material_source == "wood_handbook":
+            material = material_for_species(species_name)
+        elif material_source == "nds":
+            material = nds_material_for_species(species_name)
+        else:
+            raise ValueError("material_source must be 'wood_handbook' or 'nds'")
     usable_height = usable_sawing_height_m(tree)
     thickness_m = thickness_mm / 1000.0
     kerf_m = kerf_mm / 1000.0

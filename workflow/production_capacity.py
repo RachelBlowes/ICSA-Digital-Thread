@@ -40,9 +40,12 @@ def make_blank_types(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
     if compatibility.get("demand_types"):
         from .cutting_assignment import minimum_cut_depth_m
 
+        screening_values = compatibility.get("material_screening_values_MPa")
+        if screening_values is None:
+            screening_values = compatibility["material_design_values_MPa"]
         material = {
             name: float(value)
-            for name, value in compatibility["material_design_values_MPa"].items()
+            for name, value in screening_values.items()
         }
         structural_blanks = []
         for demand_type in compatibility["demand_types"]:

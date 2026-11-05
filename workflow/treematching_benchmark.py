@@ -77,7 +77,7 @@ def make_r01_compatibility() -> dict[str, Any]:
         "requirements": requirements,
         "boards": boards,
         "assignments": assignments,
-        "material_design_values_MPa": {
+        "material_screening_values_MPa": {
             "Fb_bending": bending_strength_mpa,
             "Ft_tension_parallel": 1_000_000.0,
             "Fv_shear_parallel": 1_000_000.0,

@@ -83,9 +83,12 @@ def minimum_cut_depth_m(
 
 def make_member_blanks(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
     """Convert structural requirements to fixed-size cutting blanks."""
+    screening_values = compatibility.get("material_screening_values_MPa")
+    if screening_values is None:
+        screening_values = compatibility["material_design_values_MPa"]
     material = {
         name: float(value)
-        for name, value in compatibility["material_design_values_MPa"].items()
+        for name, value in screening_values.items()
     }
     thicknesses = {float(board["thickness_m"]) for board in compatibility["boards"]}
     if len(thicknesses) != 1:

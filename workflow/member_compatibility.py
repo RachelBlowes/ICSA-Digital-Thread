@@ -46,9 +46,9 @@ def maximum_absolute(demand: dict[str, Any], key: str) -> float:
     return max(abs(float(value)) for value in samples)
 
 
-def material_design_values(inventory: dict[str, Any]) -> dict[str, float]:
+def material_screening_values(inventory: dict[str, Any]) -> dict[str, float]:
     """Load the currently selected material record in MPa (N/mm²)."""
-    values = inventory.get("material", {}).get("reference_design_values_MPa", {})
+    values = inventory.get("material", {}).get("clear_wood_screening_values_MPa", {})
     required = {
         "Fb_bending",
         "Ft_tension_parallel",
@@ -59,7 +59,7 @@ def material_design_values(inventory: dict[str, Any]) -> dict[str, float]:
     missing = sorted(required.difference(values))
     if missing:
         raise ValueError(
-            "Inventory material record is missing MPa design values: "
+            "Inventory material record is missing Wood Handbook screening values: "
             + ", ".join(missing)
         )
     return {name: float(values[name]) for name in required}
@@ -272,7 +272,7 @@ def build_compatibility_report(
     if missing:
         raise ValueError("Analysis has no demand record for: " + ", ".join(missing))
 
-    values_mpa = material_design_values(inventory)
+    values_mpa = material_screening_values(inventory)
     requirements = [
         member_requirement(
             member,
@@ -345,7 +345,7 @@ def build_compatibility_report(
             "material_name": inventory["material"]["name"],
             "inventory_species": inventory["source"]["tree_species"],
         },
-        "material_design_values_MPa": values_mpa,
+        "material_screening_values_MPa": values_mpa,
         "milling": inventory.get("milling", {}),
         "assumptions": {
             "section_orientation": "milled board width is in-plane depth; board thickness is out-of-plane breadth",
@@ -353,7 +353,7 @@ def build_compatibility_report(
             "compression_model": "minimum of parallel-to-grain crushing and Euler buckling about weaker axis",
             "effective_length_factor": effective_length_factor,
             "column_end_condition": "pin-ended screening assumption",
-            "warning": "Uses provisional material values and unadjusted reference strengths. Deflection, connection, bearing, load-duration, moisture, repetitive-member, and NDS column-stability adjustments remain for later verification.",
+            "warning": "Uses Wood Handbook clear-wood values at approximately 12% moisture content, including MOR as a preliminary tension-parallel proxy. This is not a graded-lumber or code-design check; deflection, connections, moisture, duration, defects, and stability adjustments remain for later verification.",
         },
         "requirements": requirements,
         "demand_types": demand_types,

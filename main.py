@@ -15,8 +15,10 @@ from time import perf_counter
 from pathlib import Path
 from typing import Any
 
-from workflow.topologies import TOPOLOGY_FACTORIES, make_topology
+from workflow.topologies import TOPOLOGY_FACTORIES, apply_reference_material, make_topology
 from workflow.tree_inventory import make_tree_board_inventory
+from workflow.species_materials import material_for_species
+from workflow.nds_materials import material_for_species as nds_material_for_species
 from workflow.tree_taper import SPECIES, comparison_tree_geometries
 from workflow.truss_geometry import validate_model
 from workflow.visualize_topologies import render as render_topologies
@@ -36,7 +38,8 @@ OUTPUT_DIR = Path("outputs/models/current")
 VISUALIZATION_PATH = Path("outputs/visualizations/topology_comparison.svg")
 DEMAND_VISUALIZATION_PATH = Path("outputs/visualizations/topology_demand.svg")
 PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity_summary.png")
-TREE_SPECIES = "Loblolly pine"
+TREE_SPECIES = "Red maple"
+MATERIAL_SOURCE = "wood_handbook"
 TREE_SEED = 78
 TREE_STATIONS = 101
 TREE_OUTPUT_PATH = Path("outputs/trees/generated_trees.json")
@@ -54,6 +57,7 @@ def build_models(
     rise_span_ratio: float,
     top_chord_load_kN_per_m: float,
     bottom_chord_load_kN_per_m: float,
+    fea_material: dict[str, Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Build validated models under a shared geometry/load parameter set."""
     if min(span_m, rise_span_ratio, top_chord_load_kN_per_m) <= 0:
@@ -72,6 +76,8 @@ def build_models(
             uniform_load_kN_per_m=top_chord_load_kN_per_m,
             bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m,
         )
+        if fea_material is not None:
+            apply_reference_material(model, fea_material)
         validate_model(model)
         models[topology_name] = model
 
@@ -263,6 +269,33 @@ def write_cutting_assignment_reports(
     )
 
 
+def write_selected_stock_validation_reports(models: dict[str, dict[str, Any]], compatibility_dir: Path, assignment_dir: Path, output_dir: Path) -> None:
+    """Run one Karamba validation per selected one-board assignment."""
+    from workflow.karamba_evaluator import evaluate_truss
+    from workflow.selected_stock_validation import selected_stock_model, validate_selected_stock
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {}
+    for name, model in models.items():
+        assignment_path = assignment_dir / f"{name}.json"
+        compatibility_path = compatibility_dir / f"{name}.json"
+        if not assignment_path.is_file() or not compatibility_path.is_file():
+            continue
+        assignment = json.loads(assignment_path.read_text(encoding="utf-8"))
+        if assignment.get("status") != "optimal":
+            summary[name] = {"status": "skipped", "reason": "assignment is not optimal"}
+            continue
+        try:
+            result = evaluate_truss(selected_stock_model(model, assignment))
+            report = validate_selected_stock(model, assignment, json.loads(compatibility_path.read_text(encoding="utf-8")), result)
+            (output_dir / f"{name}.json").write_text(json.dumps({**report, "analysis": result}, indent=2), encoding="utf-8")
+            summary[name] = {"status": report["status"], **report["summary"], "deflection": report["deflection"]}
+            print(f"Selected-stock validation {name}: {report['status']}")
+        except Exception as exc:
+            summary[name] = {"status": "error", "error": str(exc)}
+            print(f"Selected-stock validation {name} failed: {exc}")
+    (output_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+
 def write_production_capacity_reports(
     topology_names: list[str],
     compatibility_dir: Path,
@@ -351,6 +384,7 @@ def generate_tree_inventory(
     log_length_m: float,
     kerf_mm: float,
     board_thickness_mm: float,
+    material_source: str = "wood_handbook",
 ) -> Path:
     """Sample the selected tree, write its board inventory, and render a sheet."""
     trees = comparison_tree_geometries(seed=seed, stations=stations)
@@ -368,6 +402,7 @@ def generate_tree_inventory(
         log_length_m=log_length_m,
         kerf_mm=kerf_mm,
         thickness_mm=board_thickness_mm,
+        material_source=material_source,
     )
     inventory_output.parent.mkdir(parents=True, exist_ok=True)
     inventory_output.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
@@ -588,6 +623,12 @@ def main() -> None:
         help="Rough board thickness in millimetres",
     )
     parser.add_argument(
+        "--material-source",
+        choices=("wood_handbook", "nds"),
+        default=MATERIAL_SOURCE,
+        help="Material-property registry used for FEA and preliminary screening",
+    )
+    parser.add_argument(
         "--skip-analysis",
         action="store_true",
         help="Generate JSON and the SVG only; do not call Rhino.Compute/Karamba",
@@ -613,6 +654,7 @@ def main() -> None:
         log_length_m=args.log_length,
         kerf_mm=args.kerf_mm,
         board_thickness_mm=args.board_thickness_mm,
+        material_source=args.material_source,
     )
 
     models = build_models(
@@ -621,6 +663,11 @@ def main() -> None:
         rise_span_ratio=args.rise_ratio,
         top_chord_load_kN_per_m=args.top_chord_load,
         bottom_chord_load_kN_per_m=args.bottom_chord_load,
+        fea_material=(
+            material_for_species(args.tree_species)
+            if args.material_source == "wood_handbook"
+            else nds_material_for_species(args.tree_species)
+        ),
     )
     write_models(models, args.output_dir)
     print(f"Wrote {len(models)} model(s) to {args.output_dir.resolve()}")
@@ -655,6 +702,12 @@ def main() -> None:
     assignment_output_dir = args.assignment_output_dir or args.output_dir / "assignments"
     write_assignment_reports(
         list(models), compatibility_output_dir, assignment_output_dir
+    )
+    write_selected_stock_validation_reports(
+        models,
+        compatibility_output_dir,
+        assignment_output_dir,
+        args.output_dir / "selected_stock_validation",
     )
     if args.include_cutting_assignment:
         cutting_output_dir = (
@@ -696,11 +749,19 @@ def main() -> None:
         for topology_name in models
         if (production_capacity_output_dir / f"{topology_name}.json").is_file()
     }
+    selected_stock_validation_reports = {
+        topology_name: json.loads(
+            (args.output_dir / "selected_stock_validation" / f"{topology_name}.json").read_text(encoding="utf-8")
+        )
+        for topology_name in models
+        if (args.output_dir / "selected_stock_validation" / f"{topology_name}.json").is_file()
+    }
     render_production_capacity(
         inventory_for_visualization,
         production_reports,
         models,
         args.production_visualization_output,
+        selected_stock_validation_reports,
     )
     print(
         "Updated production-capacity visualization: "

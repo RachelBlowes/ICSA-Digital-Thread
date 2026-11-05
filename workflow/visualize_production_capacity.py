@@ -89,10 +89,15 @@ def draw_milled_inventory(axis: Any, inventory: dict[str, Any]) -> None:
 
 def draw_cutting_plan(axis: Any, inventory: dict[str, Any], reports: dict[str, dict[str, Any]]) -> None:
     """Show selected layouts for the topology with the greatest capacity."""
+    boards = {board["id"]: board for board in inventory["boards"]}
     feasible = [
         report for report in reports.values()
         if report.get("summary", {}).get("proved_feasible_truss_count", 0) > 0
         and report.get("best_solution")
+        and all(
+            pattern["board_id"] in boards
+            for pattern in report["best_solution"].get("selected_patterns", [])
+        )
     ]
     if not feasible:
         axis.text(0.5, 0.5, "No feasible cutting plan\nfor the current inventory", ha="center", va="center", color=MUTED, fontsize=11)
@@ -104,7 +109,6 @@ def draw_cutting_plan(axis: Any, inventory: dict[str, Any], reports: dict[str, d
         blank_type["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)]
         for index, blank_type in enumerate(report["blank_types"])
     }
-    boards = {board["id"]: board for board in inventory["boards"]}
     patterns = report["best_solution"]["selected_patterns"]
     max_length = max(boards[pattern["board_id"]]["length_m"] for pattern in patterns)
     row_height = 1.15
@@ -144,7 +148,12 @@ def draw_cutting_plan(axis: Any, inventory: dict[str, Any], reports: dict[str, d
     axis.set_title(f"03  SELECTED CUTTING PLAN — {topology.upper()} / {capacity} TRUSS", loc="left", fontsize=10, color=INK, fontweight="bold", pad=10)
 
 
-def draw_topology_capacity(axis: Any, model: dict[str, Any], report: dict[str, Any]) -> None:
+def draw_topology_capacity(
+    axis: Any,
+    model: dict[str, Any],
+    report: dict[str, Any],
+    validation: dict[str, Any] | None = None,
+) -> None:
     """Draw topology geometry with member blank-section assignments."""
     nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
     members = model["members"]
@@ -214,6 +223,28 @@ def draw_topology_capacity(axis: Any, model: dict[str, Any], report: dict[str, A
     axis.text(0.02, -0.30, proof_label, transform=axis.transAxes, color=MUTED, fontsize=7.5)
     timing = "time: not recorded" if elapsed_seconds is None else f"time: {float(elapsed_seconds):.1f} s"
     axis.text(0.02, -0.42, timing, transform=axis.transAxes, color=MUTED, fontsize=7.5)
+    validation = validation or {}
+    validation_status = validation.get("status")
+    if validation_status == "failed":
+        failed_checks = []
+        if not validation.get("deflection", {}).get("passes", True):
+            failed_checks.append("deflection")
+        if validation.get("summary", {}).get("members_passing") != validation.get("summary", {}).get("members"):
+            failed_checks.append("member capacity")
+        axis.text(
+            0.02,
+            -0.56,
+            "STRUCTURALLY INFEASIBLE\nselected-stock validation: " + ", ".join(failed_checks or ["failed"]),
+            transform=axis.transAxes,
+            color="#b91c1c",
+            fontsize=7.2,
+            fontweight="bold",
+            va="top",
+        )
+    elif validation_status == "passed":
+        axis.text(0.02, -0.56, "selected-stock validation: passed", transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
+    elif validation_status == "error":
+        axis.text(0.02, -0.56, "selected-stock validation: analysis error", transform=axis.transAxes, color=RUST, fontsize=7.2, fontweight="bold")
     section_items = [
         f"{blank_type['type_id']} {blank_type['depth_m'] * 1000:.0f}×{blank_type['thickness_m'] * 1000:.0f}"
         for blank_type in blank_types
@@ -235,6 +266,7 @@ def render(
     reports: dict[str, dict[str, Any]],
     models: dict[str, dict[str, Any]],
     output: Path,
+    validation_reports: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     """Render the complete production-capacity dashboard."""
     figure = plt.figure(figsize=(18, 13), facecolor="white")
@@ -256,10 +288,10 @@ def render(
     for index, topology_name in enumerate(names):
         row, column = divmod(index, 3)
         axis = figure.add_axes([0.06 + column * 0.31, 0.29 - row * 0.22, 0.23, 0.14])
-        draw_topology_capacity(axis, models[topology_name], reports.get(topology_name, {}))
+        draw_topology_capacity(axis, models[topology_name], reports.get(topology_name, {}), (validation_reports or {}).get(topology_name))
 
     figure.text(0.04, 0.055, "READING THE STUDY", fontsize=10, fontweight="bold", color=INK)
-    figure.text(0.04, 0.033, "Board rectangles are to shared length/depth scale. Coloured rectangles are member blanks from the selected best production plan; white space is retained board remainder. The model includes board kerf, finite physical inventory, and grain-aligned cutting. It does not yet include unrestricted packing, connection design, defects, or final assigned-section Karamba verification.", fontsize=8.4, color=MUTED, wrap=True)
+    figure.text(0.04, 0.033, "Board rectangles are to shared length/depth scale. Coloured rectangles are member blanks from the selected best production plan; white space is retained board remainder. Red structural labels mean the second, selected-stock Karamba analysis failed deflection or member-capacity checks.", fontsize=8.4, color=MUTED, wrap=True)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=180, facecolor="white")
@@ -271,6 +303,7 @@ def main() -> None:
     parser.add_argument("--inventory", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.json"))
     parser.add_argument("--production-dir", type=Path, default=Path("outputs/models/current/production_capacity"))
     parser.add_argument("--model-dir", type=Path, default=Path("outputs/models/current"))
+    parser.add_argument("--selected-stock-validation-dir", type=Path, default=Path("outputs/models/current/selected_stock_validation"))
     parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.png"))
     args = parser.parse_args()
 
@@ -285,7 +318,12 @@ def main() -> None:
         for path in args.model_dir.glob("*.json")
         if path.name not in {"analysis_results.json", "manifest.json"}
     }
-    render(inventory, reports, models, args.output)
+    validations = {
+        path.stem: load_json(path)
+        for path in args.selected_stock_validation_dir.glob("*.json")
+        if path.name != "summary.json"
+    }
+    render(inventory, reports, models, args.output, validations)
     print(f"Wrote {args.output.resolve()}")
 
 

@@ -28,6 +28,24 @@ REFERENCE_STOCK = {
     },
 }
 
+
+def apply_reference_material(model: dict[str, Any], material: dict[str, Any]) -> None:
+    """Replace a newly built model's FEA stock material with a species record."""
+    karamba_material = {
+        "name": material["name"],
+        **material["karamba_material"],
+    }
+    stock = {
+        "id": material["id"],
+        "section": dict(REFERENCE_STOCK["section"]),
+        "material": karamba_material,
+        "material_record": material,
+    }
+    model["reference_properties"] = stock
+    model["stock_items"] = [stock]
+    for member in model["members"]:
+        member["stock_item_id"] = stock["id"]
+
 MemberSpec = tuple[str, str, str, str, str]
 NodeSpec = tuple[str, float, float]
 
