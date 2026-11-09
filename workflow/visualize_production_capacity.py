@@ -218,8 +218,8 @@ def draw_topology_capacity(
     axis.text(0.02, 1.05, name, transform=axis.transAxes, color=INK, fontsize=10, fontweight="bold", va="bottom")
     axis.text(0.02, -0.14, f"capacity: {capacity} truss{'es' if capacity != 1 else ''}", transform=axis.transAxes, color=accent, fontsize=12, fontweight="bold")
     proof_label = (
-        "exact guillotine maximum"
-        if report.get("capacity_type") == "exact_maximum_under_guillotine_cutting_model"
+        "exact zero-kerf guillotine maximum"
+        if report.get("capacity_type") == "exact_maximum_under_zero_kerf_guillotine_cutting_model"
         else "maximum proven" if maximum_proven else "feasible lower bound"
     )
     if status != "completed":
@@ -286,7 +286,7 @@ def render(
     draw_cutting_plan(cutting_axis, inventory, reports)
 
     figure.text(0.04, 0.535, "04  TOPOLOGY PRODUCTION COMPARISON", fontsize=13, fontweight="bold", color=INK)
-    figure.text(0.04, 0.512, "Each topology is optimized independently. A proven maximum is exact for the stated finite-inventory, guillotine-cutting model; a time-limited solve is labelled as a feasible lower bound.", fontsize=9, color=MUTED)
+    figure.text(0.04, 0.512, "Each topology is optimized independently with delayed column generation. A nonzero saw kerf is conservatively padded, so results are labelled as feasible lower bounds unless the report explicitly certifies a zero-kerf maximum.", fontsize=9, color=MUTED)
 
     names = sorted(models)
     for index, topology_name in enumerate(names):

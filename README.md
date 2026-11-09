@@ -29,12 +29,45 @@ python -m workflow.treematching_benchmark
 
 For every generated topology, the workflow first groups repeated structural
 demand cases, then consolidates cases that require identical physical cutting
-blanks. Interchangeable inventory boards share an exhaustive TreeMatching-style
-guillotine-pattern pool. The pattern dynamic program enumerates every feasible
-fixed-orientation guillotine count-vector for each board group, including the
-configured saw kerf. One HiGHS MILP maximizes the number of complete trusses,
-and a second MILP minimizes opened-board area at that count. An optimal
-maximum-count solve is therefore exact for the stated finite inventory,
-guillotine-cutting model. It is not a claim of optimality for unrestricted
-non-guillotine packing. Supplying an optional production time limit produces a
-feasible lower bound if the MILP does not finish.
+blanks. Interchangeable inventory boards are solved using the
+TreeFrameMatching delayed-column-generation approach: a binary search fixes a
+candidate truss count, Phase-I/Phase-II LP solves price guillotine patterns on
+demand, and a HiGHS integer master selects the generated columns. This avoids
+storing an exhaustive pattern pool. The supplied TreeFrame formulation is
+zero-kerf; the workflow conservatively pads both blank dimensions when a saw
+kerf is configured, so such results are feasible lower bounds. With zero kerf,
+the report identifies the cases whose binary-search interval certifies the
+maximum; the LP/integer bounds separately identify whether its secondary
+minimum-board plan is certified. It is not a claim of optimality for
+unrestricted non-guillotine packing or an unresolved restricted integer master.
+
+## All-sampled-tree comparison
+
+Run the species comparison after the Grasshopper sizing and selected-stock
+validation definitions are available:
+
+```powershell
+python -m workflow.tree_capacity_comparison
+```
+
+It evaluates all 34 sampled species with their corresponding Wood Handbook
+material records, writes per-species workflow outputs to
+`outputs/tree_capacity_comparison/`, and saves the grouped bar plot to
+`outputs/visualizations/tree_topology_capacity.png`. A topology whose
+selected-stock Karamba validation fails is plotted as zero. Use `--species`
+and `--topologies` for a smaller trial run, and `--reuse-existing` to rebuild
+the aggregate chart without recomputing completed species.
+
+For a distribution rather than one sampled tree per species, run:
+
+```powershell
+python -m workflow.tree_capacity_distribution --samples 25
+```
+
+This creates independent taper-tree realizations per species and saves
+`outputs/visualizations/tree_topology_capacity_violin.png`. Initial
+displacement-controlled section sizing is reused once per species; inventory,
+cutting capacity, and selected-stock Karamba validation are still rerun for
+every sample. Failed selected-stock validation is included as a zero in each
+violin distribution. Start with a small subset, for example
+`--species "Red maple" --samples 5`, before launching the full study.

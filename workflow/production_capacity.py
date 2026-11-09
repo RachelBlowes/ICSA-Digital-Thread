@@ -1,12 +1,10 @@
 """Estimate repeated-truss capacity from a finite board inventory.
 
-Geometrically identical member blanks are grouped, and each board pattern can
-contain repeated copies of a blank type. SciPy/HiGHS maximizes the number of
-complete trusses directly, then minimizes opened stock at that count.
-
-Patterns are exhaustively enumerated TreeMatching-style guillotine layouts.
-The reported count is therefore exact for the stated finite inventory, kerf,
-fixed-orientation, guillotine-cutting model when the master MILP is optimal.
+The active solver follows TreeFrameMatching: LP dual prices drive a guillotine
+dynamic-programming pricer, then a restricted integer master is solved at
+successive binary-search frame counts.  It avoids constructing an exhaustive
+layout pool.  The older exhaustive helper functions remain below for backwards
+compatible imports, but are not used by :func:`evaluate_production_capacity`.
 """
 
 from __future__ import annotations
@@ -23,6 +21,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
 from .cutting_assignment import make_member_blanks, shelf_pack
+from .column_generation import solve_maximum as solve_column_generation
 from .guillotine_patterns import exact_tree_matching_guillotine_patterns
 
 
@@ -310,6 +309,65 @@ def generate_pattern_pool(
     return patterns, blank_types, kerf_m
 
 
+def build_column_stock_groups(
+    compatibility: dict[str, Any],
+    blank_types: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Group interchangeable boards, retaining their structural eligibility."""
+    if compatibility.get("type_assignments"):
+        stock_type_for_board = {
+            board_id: stock_type["stock_type_id"]
+            for stock_type in compatibility["stock_types"]
+            for board_id in stock_type["board_ids"]
+        }
+        eligible_demands = {
+            stock_type["stock_type_id"]: {
+                assignment["demand_type_id"]
+                for assignment in compatibility["type_assignments"]
+                if assignment["stock_type_id"] == stock_type["stock_type_id"]
+                and assignment["feasible"]
+            }
+            for stock_type in compatibility["stock_types"]
+        }
+        eligible_for_board = {
+            board["board_id"]: eligible_demands[stock_type_for_board[board["board_id"]]]
+            for board in compatibility["boards"]
+        }
+    else:
+        eligible_for_board = {
+            board["board_id"]: {
+                blank["type_id"] for blank in blank_types
+                if set(blank["member_ids"]).issubset({
+                    assignment["member_id"] for assignment in compatibility["assignments"]
+                    if assignment["board_id"] == board["board_id"] and assignment["feasible"]
+                })
+            }
+            for board in compatibility["boards"]
+        }
+
+    groups: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for board in compatibility["boards"]:
+        eligible_ids = tuple(
+            blank["type_id"] for blank in blank_types
+            if set(blank.get("demand_type_ids", [blank["type_id"]])).issubset(
+                eligible_for_board[board["board_id"]]
+            )
+        )
+        if not eligible_ids:
+            continue
+        key = (round(float(board["length_m"]), 9), round(float(board["width_m"]), 9), eligible_ids)
+        if key not in groups:
+            groups[key] = {
+                "stock_group_id": f"S{len(groups) + 1:03d}",
+                "length_m": float(board["length_m"]),
+                "depth_m": float(board["width_m"]),
+                "eligible_type_ids": eligible_ids,
+                "board_ids": [],
+            }
+        groups[key]["board_ids"].append(board["board_id"])
+    return list(groups.values())
+
+
 def solve_for_truss_count(
     compatibility: dict[str, Any],
     patterns: list[dict[str, Any]],
@@ -526,9 +584,18 @@ def evaluate_production_capacity(
     maximum_trusses: int | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
-    """Find the exact maximum under the finite guillotine-cutting model."""
+    """Find capacity with TreeFrame-style delayed column generation.
+
+    Zero kerf follows TreeFrameMatching exactly.  For the workflow's usual
+    non-zero kerf, the pricer pads both blank dimensions by the kerf so every
+    reported layout is physically safe; that conservative adaptation is a
+    lower bound for the true kerf-aware capacity.
+    """
     started = perf_counter()
-    patterns, blank_types, kerf_m = generate_pattern_pool(compatibility)
+    blank_types = make_blank_types(compatibility)
+    milling = compatibility.get("milling", {})
+    kerf_m = float(milling["kerf_mm"]) / 1000.0 if "kerf_mm" in milling else 0.003175
+    stock_groups = build_column_stock_groups(compatibility, blank_types)
     total_board_area = sum(
         float(board["length_m"]) * float(board["width_m"])
         for board in compatibility["boards"]
@@ -542,110 +609,54 @@ def evaluate_production_capacity(
         if maximum_trusses is not None
         else area_upper_bound
     )
-    runs: list[dict[str, Any]] = []
-    best: dict[str, Any] | None = None
-
     if progress:
-        progress(f"maximizing complete trusses (upper bound {search_limit})")
-    maximum_started = perf_counter()
-    maximum_run = solve_maximum_truss_count(
-        patterns,
-        blank_types,
-        maximum_trusses=search_limit,
-        time_limit_s=time_limit_s,
+        progress(f"column generation / binary search (upper bound {search_limit})")
+    result = solve_column_generation(
+        blank_types, stock_groups, kerf_m=kerf_m, area_upper_bound=area_upper_bound,
+        maximum_trusses=maximum_trusses, time_limit_s=time_limit_s, progress=progress,
     )
-    maximum_seconds = perf_counter() - maximum_started
-    maximum_run["solve_seconds"] = maximum_seconds
-    runs.append({
-        "stage": "maximize_truss_count",
-        **{
-            key: value
-            for key, value in maximum_run.items()
-            if key != "selected_patterns"
-        },
-    })
-    if progress:
-        proof = "proven" if maximum_run["maximum_proven"] else "incumbent"
-        progress(
-            f"maximum-count solve: {maximum_run['status']}; "
-            f"{maximum_run['truss_count']} trusses "
-            f"({proof}, {maximum_seconds:.1f} s)"
-        )
-
-    if maximum_run["truss_count"] > 0:
-        # The maximum-count incumbent is already a valid cutting plan. The
-        # second solve only improves its opened-stock objective.
-        best = maximum_run
-        if progress:
-            progress(
-                f"minimizing opened area for {maximum_run['truss_count']} trusses"
-            )
-        refinement_started = perf_counter()
-        fixed_run = solve_for_truss_count(
-            compatibility,
-            patterns,
-            blank_types,
-            maximum_run["truss_count"],
-            time_limit_s=time_limit_s,
-        )
-        refinement_seconds = perf_counter() - refinement_started
-        runs.append({
-            "stage": "minimize_opened_board_area",
-            "solve_seconds": refinement_seconds,
-            **{
-                key: value
-                for key, value in fixed_run.items()
-                if key != "selected_patterns"
-            },
-        })
-        if fixed_run["selected_patterns"]:
-            best = fixed_run
-        if progress:
-            progress(
-                f"opened-area solve: {fixed_run['status']} "
-                f"({refinement_seconds:.1f} s)"
-            )
-
-    global_maximum_proven = (
-        maximum_run["maximum_proven"] and search_limit >= area_upper_bound
-    )
+    best = result["best"]
+    # The pure TreeFrame method is exact only at zero kerf and only if the
+    # binary interval closes.  The padded-kerf adaptation remains useful but
+    # must be reported as a feasible lower bound for the real saw model.
+    global_maximum_proven = bool(result["maximum_proven"] and kerf_m <= 1e-12 and search_limit >= area_upper_bound)
     return {
-        "schema": "truss_production_capacity_v4",
+        "schema": "truss_production_capacity_v5",
         "topology": compatibility.get("topology"),
-        "status": "completed" if best else "no_feasible_truss_found",
+        "status": "completed" if best is not None else "no_feasible_truss_found",
         "capacity_type": (
-            "exact_maximum_under_guillotine_cutting_model"
+            "exact_maximum_under_zero_kerf_guillotine_cutting_model"
             if global_maximum_proven
-            else "feasible_lower_bound_under_guillotine_cutting_model"
+            else "feasible_lower_bound_under_column_generation_model"
         ),
         "assumptions": {
-            "packing_model": "exhaustive TreeMatching-style guillotine patterns",
+            "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
             "member_multiplicity": "patterns allow repeated copies of every blank type",
-            "optimization": "one MILP maximizes complete trusses; a second MILP minimizes opened-board area at that count",
+            "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
             "cut_kerf_m": kerf_m,
-            "scope": "Exact for the finite inventory, listed blank types, fixed orientation, and guillotine cuts. It does not claim optimality for unrestricted non-guillotine packing.",
+            "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both blank dimensions",
+            "scope": "Finite inventory, listed blank types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal.",
         },
-        "pattern_enumeration_complete_for_guillotine_pool": True,
+        "pattern_enumeration_complete_for_guillotine_pool": False,
         "blank_types": blank_types,
         "summary": {
             "physical_boards": len(compatibility["boards"]),
-            "stock_groups": len({pattern["stock_group_id"] for pattern in patterns}),
+            "stock_groups": len(stock_groups),
             "blank_types_per_truss": len(blank_types),
             "member_blanks_per_truss": sum(item["quantity_per_truss"] for item in blank_types),
-            "generated_patterns": len(patterns),
+            "generated_patterns": sum(run.get("generated_columns", 0) for run in result["runs"]),
             "total_board_area_m2": total_board_area,
             "one_truss_blank_area_m2": one_truss_blank_area,
             "area_upper_bound_trusses": area_upper_bound,
-            "proved_feasible_truss_count": maximum_run["truss_count"],
+            "proved_feasible_truss_count": result["truss_count"],
             "maximum_truss_count_proven": global_maximum_proven,
-            "maximum_within_search_bound_proven": maximum_run["maximum_proven"],
-            "capacity_search_status": maximum_run["status"],
-            "capacity_search_upper_bound_trusses": search_limit,
-            "capacity_search_seconds": maximum_seconds,
+            "maximum_within_search_bound_proven": result["maximum_proven"],
+            "capacity_search_lower_bound_trusses": result["frame_lower_bound"],
+            "capacity_search_upper_bound_trusses": result["frame_upper_bound"],
             "production_capacity_seconds": perf_counter() - started,
         },
-        "runs": runs,
-        "best_solution": best,
+        "runs": result["runs"],
+        "best_solution": ({**best, "truss_count": result["truss_count"]} if best else None),
     }
 
 
