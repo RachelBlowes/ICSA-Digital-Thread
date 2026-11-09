@@ -19,6 +19,174 @@ from scipy.sparse import lil_matrix
 EPSILON = 1e-9
 
 
+def exact_tree_matching_guillotine_patterns(
+    items: list[dict[str, Any]],
+    *,
+    board_length_m: float,
+    board_depth_m: float,
+    kerf_m: float,
+    limits: list[int] | None = None,
+) -> list[dict[str, Any]]:
+    """Exhaustively enumerate TreeMatching-style guillotine patterns.
+
+    This is the metric adaptation of ``TreeMatching.cuttingstock.patterns``.
+    Every area-admissible item-count vector is considered.  For each vector,
+    every unique binary guillotine partition is composed and only geometrically
+    dominated bounding rectangles are discarded.  Thus a returned pattern pool
+    is complete for fixed-orientation guillotine cuts.
+
+    Kerf is represented at every guillotine split, rather than by padding every
+    rectangle in both directions.  With ``kerf_m == 0`` this is the original
+    TreeMatching recurrence exactly.
+    """
+    if kerf_m < 0:
+        raise ValueError("kerf_m must be non-negative")
+    if not items:
+        return []
+
+    dimensions = [
+        (float(item["length_m"]), float(item["depth_m"]))
+        for item in items
+    ]
+    if any(length <= 0 or depth <= 0 for length, depth in dimensions):
+        raise ValueError("Pattern items must have positive length and depth")
+
+    # The same safe per-type upper bound used by TreeMatching. Kerf is not
+    # included here so that it can never exclude a feasible layout; it is
+    # enforced exactly during every slicing composition below.
+    geometric_limits = [
+        int(board_length_m // length) * int(board_depth_m // depth)
+        for length, depth in dimensions
+    ]
+    if limits is None:
+        limits = geometric_limits
+    elif len(limits) != len(items):
+        raise ValueError("items and limits must have equal length")
+    else:
+        limits = [
+            min(int(limit), geometric_limit)
+            for limit, geometric_limit in zip(limits, geometric_limits)
+        ]
+    states: dict[tuple[int, ...], list[tuple[float, float, list[dict[str, Any]]]]] = {}
+    board_area = board_length_m * board_depth_m
+
+    # This produces precisely the same count-vector set as TreeMatching's
+    # Cartesian product followed by its area filter, but avoids materializing
+    # obviously over-area vectors for a tapered-board inventory.
+    count_vectors: list[tuple[int, ...]] = []
+    current = [0] * len(items)
+
+    def visit(item_index: int, used_area: float) -> None:
+        if item_index == len(items):
+            if any(current):
+                count_vectors.append(tuple(current))
+            return
+        length, depth = dimensions[item_index]
+        maximum = min(
+            limits[item_index],
+            int((board_area - used_area + EPSILON) // (length * depth)),
+        )
+        for quantity in range(maximum + 1):
+            current[item_index] = quantity
+            visit(item_index + 1, used_area + quantity * length * depth)
+        current[item_index] = 0
+
+    visit(0, 0.0)
+    count_vectors.sort(key=lambda count: (sum(count), count))
+
+    for count in count_vectors:
+        if not any(count):
+            continue
+        candidates: list[tuple[float, float, list[dict[str, Any]]]] = []
+        if sum(count) == 1:
+            item_index = count.index(1)
+            length, depth = dimensions[item_index]
+            candidates.append((
+                length,
+                depth,
+                [{
+                    "type_id": items[item_index]["type_id"],
+                    "x_m": 0.0,
+                    "y_m": 0.0,
+                    "length_m": length,
+                    "depth_m": depth,
+                }],
+            ))
+        else:
+            for left in itertools.product(*(range(quantity + 1) for quantity in count)):
+                right = tuple(quantity - value for quantity, value in zip(count, left))
+                # Reject empty splits and retain one ordering of each pair.
+                if not any(left) or not any(right) or left > right:
+                    continue
+                if left not in states or right not in states:
+                    continue
+                for left_length, left_depth, left_layout in states[left]:
+                    for right_length, right_depth, right_layout in states[right]:
+                        # Rip the two child rectangles side by side.
+                        length = left_length + kerf_m + right_length
+                        depth = max(left_depth, right_depth)
+                        if (
+                            length <= board_length_m + EPSILON
+                            and depth <= board_depth_m + EPSILON
+                        ):
+                            candidates.append((
+                                length,
+                                depth,
+                                left_layout + [
+                                    {
+                                        **piece,
+                                        "x_m": piece["x_m"] + left_length + kerf_m,
+                                    }
+                                    for piece in right_layout
+                                ],
+                            ))
+
+                        # Crosscut the two child rectangles one above another.
+                        length = max(left_length, right_length)
+                        depth = left_depth + kerf_m + right_depth
+                        if (
+                            length <= board_length_m + EPSILON
+                            and depth <= board_depth_m + EPSILON
+                        ):
+                            candidates.append((
+                                length,
+                                depth,
+                                left_layout + [
+                                    {
+                                        **piece,
+                                        "y_m": piece["y_m"] + left_depth + kerf_m,
+                                    }
+                                    for piece in right_layout
+                                ],
+                            ))
+
+        frontier: list[tuple[float, float, list[dict[str, Any]]]] = []
+        for length, depth, layout in sorted(candidates, key=lambda item: (item[0], item[1])):
+            if not any(
+                old_length <= length + EPSILON and old_depth <= depth + EPSILON
+                for old_length, old_depth, _ in frontier
+            ):
+                frontier.append((length, depth, layout))
+        if frontier:
+            states[count] = frontier
+
+    patterns = []
+    for count, layouts in states.items():
+        _, _, layout = layouts[0]
+        used_area = sum(piece["length_m"] * piece["depth_m"] for piece in layout)
+        patterns.append({
+            "type_counts": {
+                items[index]["type_id"]: quantity
+                for index, quantity in enumerate(count)
+                if quantity
+            },
+            "layout": layout,
+            "used_area_m2": used_area,
+            "unused_area_m2": board_area - used_area,
+        })
+    return patterns
+
+
 def _count_vectors(
     items: list[dict[str, Any]],
     limits: list[int],

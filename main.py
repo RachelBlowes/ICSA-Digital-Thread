@@ -112,27 +112,53 @@ def write_models(models: dict[str, dict[str, Any]], output_dir: Path) -> None:
 
 
 def analyze_models(models: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Run every model through the local Rhino.Compute/Karamba evaluator.
+    """Size every model through the local Rhino.Compute/Karamba evaluator.
 
-    A failed topology is recorded rather than preventing the other topologies
-    from being assessed.  This is useful while a new Grasshopper definition or
-    topology is being debugged.
+    This initial Karamba pass selects displacement-controlled member sections
+    before the board-compatibility and cutting stages. The later selected-stock
+    validation still uses the ordinary evaluator with actual assigned sections.
     """
     # Imported here so JSON generation and SVG visualization still work on a
     # computer where the Rhino.Compute Python package is not installed.
-    from workflow.karamba_evaluator import evaluate_truss
+    from workflow.karamba_evaluator import evaluate_section_optimizer
 
     results: dict[str, dict[str, Any]] = {}
     for topology_name, model in models.items():
-        print(f"Analysing {topology_name}...")
+        print(f"Sizing {topology_name}...")
         try:
-            result = evaluate_truss(model)
+            result = evaluate_section_optimizer(model)
+            if result.get("analysis_type") != "cross_section_sizing":
+                raise ValueError(
+                    "The section optimizer did not return analysis_type "
+                    "'cross_section_sizing'."
+                )
+            expected_ids = {member["id"] for member in model["members"]}
+            for field in ("member_demands", "optimized_sections"):
+                result_ids = [item.get("member_id") for item in result.get(field, [])]
+                duplicates = sorted({
+                    member_id for member_id in result_ids
+                    if result_ids.count(member_id) > 1
+                })
+                missing = sorted(expected_ids.difference(result_ids))
+                unexpected = sorted(set(result_ids).difference(expected_ids))
+                if duplicates or missing or unexpected:
+                    details = []
+                    if duplicates:
+                        details.append("duplicate: " + ", ".join(str(value) for value in duplicates))
+                    if missing:
+                        details.append("missing: " + ", ".join(missing))
+                    if unexpected:
+                        details.append("unexpected: " + ", ".join(str(value) for value in unexpected))
+                    raise ValueError(
+                        f"Section optimizer {field} IDs do not match topology "
+                        f"{topology_name!r} (" + "; ".join(details) + ")."
+                    )
             maximum_m = float(result["max_displacement_cm"]) / 100.0
             limit_m = float(model["geometry"]["span_m"]) / 180.0
             results[topology_name] = {
                 "success": True,
                 "result": result,
-                "reference_deflection": {
+                "sizing_deflection": {
                     "maximum_m": maximum_m,
                     "limit_m": limit_m,
                     "limit": "span / 180",
@@ -141,7 +167,7 @@ def analyze_models(models: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
             }
             if maximum_m > limit_m:
                 print(
-                    f"  {topology_name} reference FEA deflection fails L/180: "
+                    f"  {topology_name} sizing FEA deflection fails L/180: "
                     f"{maximum_m * 1000:.1f} mm > {limit_m * 1000:.1f} mm"
                 )
         except Exception as exc:  # Keep the batch report useful on failures.
@@ -171,13 +197,14 @@ def write_compatibility_reports(
     *,
     trim_allowance_m: float,
     effective_length_factor: float,
-) -> None:
+) -> list[str]:
     """Write preliminary physical-board compatibility reports per topology."""
     from workflow.member_compatibility import build_compatibility_report
 
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
+    successful_topologies: list[str] = []
 
     for topology_name, model in models.items():
         entry = results[topology_name]
@@ -199,6 +226,7 @@ def write_compatibility_reports(
                 "file": path.name,
                 **report["summary"],
             }
+            successful_topologies.append(topology_name)
             print(
                 f"Compatibility {topology_name}: "
                 f"{report['summary']['members_with_at_least_one_candidate']}/"
@@ -214,6 +242,7 @@ def write_compatibility_reports(
     (output_dir / "summary.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
     )
+    return successful_topologies
 
 
 def write_assignment_reports(
@@ -328,11 +357,7 @@ def write_production_capacity_reports(
     output_dir: Path,
     *,
     maximum_trusses: int | None,
-    packing_model: str,
-    non_guillotine_time_limit_s: float,
-    max_non_guillotine_checks: int | None,
-    max_production_patterns: int,
-    production_time_limit_s: float,
+    production_time_limit_s: float | None,
 ) -> None:
     """Calculate finite-inventory repeated-truss capacity per topology."""
     from workflow.production_capacity import evaluate_production_capacity
@@ -351,11 +376,7 @@ def write_production_capacity_reports(
             report = evaluate_production_capacity(
                 compatibility,
                 maximum_trusses=maximum_trusses,
-                max_patterns_per_board=max_production_patterns,
                 time_limit_s=production_time_limit_s,
-                packing_model=packing_model,
-                non_guillotine_time_limit_s=non_guillotine_time_limit_s,
-                max_non_guillotine_checks=max_non_guillotine_checks,
                 progress=lambda message, name=topology_name: print(
                     f"  {name}: {message}", flush=True
                 ),
@@ -562,34 +583,13 @@ def main() -> None:
         help="Optional search cap for repeated-truss production capacity",
     )
     parser.add_argument(
-        "--max-production-patterns",
-        type=int,
-        default=2_000,
-        help="Maximum guillotine count vectors per stock group (default: 2000)",
-    )
-    parser.add_argument(
         "--production-time-limit-s",
         type=float,
-        default=15.0,
-        help="HiGHS time limit for each maximum-count and stock-refinement solve",
-    )
-    parser.add_argument(
-        "--packing-model",
-        choices=("guillotine", "non_guillotine"),
-        default="guillotine",
-        help="Cutting-pattern model for production capacity",
-    )
-    parser.add_argument(
-        "--non-guillotine-time-limit-s",
-        type=float,
-        default=0.5,
-        help="Per-pattern feasibility MILP limit when --packing-model non_guillotine",
-    )
-    parser.add_argument(
-        "--max-non-guillotine-checks",
-        type=int,
-        default=250,
-        help="Safety cap on non-guillotine pattern checks per board size (use a larger value for a deeper search)",
+        default=None,
+        help=(
+            "Optional HiGHS time limit in seconds. Leave unset for an exact "
+            "master-MILP optimum after exhaustive guillotine enumeration."
+        ),
     )
     parser.add_argument(
         "--tree-species",
@@ -720,7 +720,7 @@ def main() -> None:
     compatibility_output_dir = (
         args.compatibility_output_dir or args.output_dir / "compatibility"
     )
-    write_compatibility_reports(
+    compatible_topologies = write_compatibility_reports(
         models,
         results,
         inventory_path,
@@ -730,14 +730,14 @@ def main() -> None:
     )
     assignment_output_dir = args.assignment_output_dir or args.output_dir / "assignments"
     write_assignment_reports(
-        list(models), compatibility_output_dir, assignment_output_dir
+        compatible_topologies, compatibility_output_dir, assignment_output_dir
     )
     if args.include_cutting_assignment:
         cutting_output_dir = (
             args.cutting_output_dir or args.output_dir / "cutting_assignments"
         )
         write_cutting_assignment_reports(
-            list(models), compatibility_output_dir, cutting_output_dir
+            compatible_topologies, compatibility_output_dir, cutting_output_dir
         )
     else:
         print(
@@ -748,18 +748,14 @@ def main() -> None:
         args.production_capacity_output_dir or args.output_dir / "production_capacity"
     )
     write_production_capacity_reports(
-        list(models),
+        compatible_topologies,
         compatibility_output_dir,
         production_capacity_output_dir,
         maximum_trusses=args.maximum_trusses,
-        packing_model=args.packing_model,
-        non_guillotine_time_limit_s=args.non_guillotine_time_limit_s,
-        max_non_guillotine_checks=args.max_non_guillotine_checks,
-        max_production_patterns=args.max_production_patterns,
         production_time_limit_s=args.production_time_limit_s,
     )
     write_selected_stock_validation_reports(
-        models,
+        {name: models[name] for name in compatible_topologies},
         compatibility_output_dir,
         production_capacity_output_dir,
         args.output_dir / "selected_stock_validation",
@@ -775,14 +771,14 @@ def main() -> None:
                 encoding="utf-8"
             )
         )
-        for topology_name in models
+        for topology_name in compatible_topologies
         if (production_capacity_output_dir / f"{topology_name}.json").is_file()
     }
     selected_stock_validation_reports = {
         topology_name: json.loads(
             (args.output_dir / "selected_stock_validation" / f"{topology_name}.json").read_text(encoding="utf-8")
         )
-        for topology_name in models
+        for topology_name in compatible_topologies
         if (args.output_dir / "selected_stock_validation" / f"{topology_name}.json").is_file()
     }
     render_production_capacity(

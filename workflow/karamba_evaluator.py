@@ -13,6 +13,9 @@ import compute_rhino3d.Util
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFINITION_PATH = PROJECT_DIR / "grasshopper" / "truss_evaluator.gh"
+SECTION_OPTIMIZER_DEFINITION_PATH = (
+    PROJECT_DIR / "grasshopper" / "truss_section_optimizer.gh"
+)
 
 # Hops starts this local service while Rhino/Grasshopper are open.
 compute_rhino3d.Util.url = "http://localhost:6500/"
@@ -35,11 +38,16 @@ def _decode_result(data: Any) -> dict[str, Any]:
     return value
 
 
-def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
-    """Run one Karamba analysis and return its result JSON as a Python dict."""
-    if not DEFINITION_PATH.is_file():
+def _evaluate_definition(
+    model: dict[str, Any],
+    *,
+    definition_path: Path,
+    definition_label: str,
+) -> dict[str, Any]:
+    """Run a JSON-in/``result_json``-out Grasshopper definition."""
+    if not definition_path.is_file():
         raise FileNotFoundError(
-            f"Cannot find Grasshopper evaluator: {DEFINITION_PATH}"
+            f"Cannot find {definition_label}: {definition_path}"
         )
 
     payload_json = json.dumps(model)
@@ -48,7 +56,7 @@ def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
     input_tree.Append([{0}], [payload_json])
 
     response = gh.EvaluateDefinition(
-        str(DEFINITION_PATH),
+        str(definition_path),
         [input_tree],
     )
 
@@ -75,9 +83,32 @@ def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
     raise RuntimeError(
         "Rhino.Compute returned no output named 'result_json'. "
         f"Available outputs: {available_outputs or '<none>'}. "
-        "In truss_evaluator.gh, connect the result-export Py3 component's "
+        f"In {definition_path.name}, connect the result-export Py3 component's "
         "result_json output to a Context Print component whose Name is "
         "exactly result_json, then save the definition."
+    )
+
+
+def evaluate_truss(model: dict[str, Any]) -> dict[str, Any]:
+    """Run the final, assigned-stock Karamba analysis."""
+    return _evaluate_definition(
+        model,
+        definition_path=DEFINITION_PATH,
+        definition_label="Grasshopper truss evaluator",
+    )
+
+
+def evaluate_section_optimizer(model: dict[str, Any]) -> dict[str, Any]:
+    """Run the initial Karamba cross-section sizing definition.
+
+    ``truss_section_optimizer.gh`` follows the same input/output transport as
+    the final evaluator but must return the additional fields documented in
+    ``grasshopper/truss_section_optimizer.md``.
+    """
+    return _evaluate_definition(
+        model,
+        definition_path=SECTION_OPTIMIZER_DEFINITION_PATH,
+        definition_label="Grasshopper truss-section optimizer",
     )
 
 

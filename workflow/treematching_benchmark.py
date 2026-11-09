@@ -96,16 +96,13 @@ def make_r01_compatibility() -> dict[str, Any]:
     }
 
 
-def run(*, packing_model: str, output: Path) -> dict[str, Any]:
+def run(*, output: Path) -> dict[str, Any]:
     compatibility = make_r01_compatibility()
     report = evaluate_production_capacity(
         compatibility,
-        # The R01 case only has three blank types, so full enumeration is
-        # small. Non-guillotine is optional because the published result is
-        # already based on the guillotine pool.
-        max_patterns_per_board=100_000,
+        # The R01 case only has three blank types, so exhaustive
+        # TreeMatching-style guillotine enumeration is small.
         maximum_trusses=61,
-        packing_model=packing_model,
     )
     report["benchmark"] = compatibility["benchmark_assumptions"]
     report["expected_tree_matching_guillotine_capacity"] = 44
@@ -116,10 +113,9 @@ def run(*, packing_model: str, output: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the TreeMatching R01 beech benchmark.")
-    parser.add_argument("--packing-model", choices=("guillotine", "non_guillotine"), default="guillotine")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-    report = run(packing_model=args.packing_model, output=args.output)
+    report = run(output=args.output)
     found = report["summary"]["proved_feasible_truss_count"]
     print(f"Wrote {args.output.resolve()} — R01 capacity: {found} trusses (TreeMatching reference: 44)")
 

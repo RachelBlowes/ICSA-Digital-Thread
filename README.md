@@ -29,8 +29,12 @@ python -m workflow.treematching_benchmark
 
 For every generated topology, the workflow first groups repeated structural
 demand cases, then consolidates cases that require identical physical cutting
-blanks. Interchangeable inventory boards share one guillotine-pattern pool.
-One HiGHS MILP maximizes the number of complete trusses, and a second MILP
-minimizes opened-board area at that count. Every topology in the selected
-catalogue is evaluated independently; a time-limited result is labelled as a
-feasible lower bound rather than a proven maximum.
+blanks. Interchangeable inventory boards share an exhaustive TreeMatching-style
+guillotine-pattern pool. The pattern dynamic program enumerates every feasible
+fixed-orientation guillotine count-vector for each board group, including the
+configured saw kerf. One HiGHS MILP maximizes the number of complete trusses,
+and a second MILP minimizes opened-board area at that count. An optimal
+maximum-count solve is therefore exact for the stated finite inventory,
+guillotine-cutting model. It is not a claim of optimality for unrestricted
+non-guillotine packing. Supplying an optional production time limit produces a
+feasible lower bound if the MILP does not finish.

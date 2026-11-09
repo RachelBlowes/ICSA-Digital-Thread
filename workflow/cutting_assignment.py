@@ -108,14 +108,20 @@ def make_member_blanks(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
             thickness_m=thickness_m,
             effective_length_factor=effective_length_factor,
         )
+        optimizer_depth = float(requirement.get("minimum_in_plane_depth_m", 0.0))
+        required_depth = max(depth["required_depth_m"], optimizer_depth)
         blanks.append(
             {
                 "member_id": requirement["member_id"],
                 "length_m": float(requirement["required_board_length_m"]),
-                "depth_m": depth["required_depth_m"],
+                "depth_m": required_depth,
                 "area_m2": float(requirement["required_board_length_m"])
-                * depth["required_depth_m"],
-                "depth_requirements_m": depth,
+                * required_depth,
+                "depth_requirements_m": {
+                    **depth,
+                    "depth_from_karamba_optimizer_m": optimizer_depth,
+                    "required_depth_m": required_depth,
+                },
             }
         )
     return blanks

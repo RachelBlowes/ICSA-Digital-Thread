@@ -4,8 +4,9 @@ Geometrically identical member blanks are grouped, and each board pattern can
 contain repeated copies of a blank type. SciPy/HiGHS maximizes the number of
 complete trusses directly, then minimizes opened stock at that count.
 
-Patterns are guillotine layouts; the reported count is exact for the enumerated
-guillotine pool, but remains a lower bound relative to unrestricted 2D packing.
+Patterns are exhaustively enumerated TreeMatching-style guillotine layouts.
+The reported count is therefore exact for the stated finite inventory, kerf,
+fixed-orientation, guillotine-cutting model when the master MILP is optimal.
 """
 
 from __future__ import annotations
@@ -22,16 +23,10 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
 from .cutting_assignment import make_member_blanks, shelf_pack
-from .guillotine_patterns import count_vectors, guillotine_patterns, unrestricted_pattern
+from .guillotine_patterns import exact_tree_matching_guillotine_patterns
 
 
 DEFAULT_COMPATIBILITY_DIR = Path("outputs/models/current/compatibility")
-# The exhaustive TreeMatching benchmark supplies its own larger limit.  A
-# smaller normal-workflow pool avoids spending minutes on marginal patterns
-# across many varied tapered boards.
-DEFAULT_MAX_GUILLOTINE_PATTERNS = 2_000
-
-
 def make_blank_types(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
     """Group members requiring the same length × structural-depth blank."""
     thickness_m = float(compatibility["boards"][0]["thickness_m"])
@@ -57,14 +52,23 @@ def make_blank_types(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
                     compatibility["assumptions"]["effective_length_factor"]
                 ),
             )
+            optimizer_depth = float(
+                demand_type.get("minimum_in_plane_depth_m", 0.0)
+            )
+            required_depth = max(depth["required_depth_m"], optimizer_depth)
             length_m = float(demand_type["required_board_length_m"])
             structural_blanks.append(
                 {
                     "demand_type_id": demand_type["demand_type_id"],
                     "length_m": length_m,
-                    "depth_m": depth["required_depth_m"],
+                    "depth_m": required_depth,
                     "thickness_m": thickness_m,
-                    "area_m2": length_m * depth["required_depth_m"],
+                    "area_m2": length_m * required_depth,
+                    "depth_requirements_m": {
+                        **depth,
+                        "depth_from_karamba_optimizer_m": optimizer_depth,
+                        "required_depth_m": required_depth,
+                    },
                     "quantity_per_truss": int(demand_type["quantity"]),
                     "member_ids": demand_type["member_ids"],
                 }
@@ -193,15 +197,8 @@ def generate_repeated_patterns_for_board(
 
 def generate_pattern_pool(
     compatibility: dict[str, Any],
-    *,
-    max_patterns_per_board: int,
-    packing_model: str = "guillotine",
-    non_guillotine_time_limit_s: float = 0.5,
-    max_non_guillotine_checks: int | None = None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool, float, dict[str, Any]]:
-    """Generate guillotine patterns, optionally augmenting them with 2D MILPs."""
-    if packing_model not in {"guillotine", "non_guillotine"}:
-        raise ValueError("packing_model must be 'guillotine' or 'non_guillotine'")
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], float]:
+    """Generate the complete TreeMatching-style guillotine pattern pool."""
     blank_types = make_blank_types(compatibility)
     milling = compatibility.get("milling", {})
     # A missing kerf receives the workflow default. An explicit 0.0 is kept:
@@ -216,6 +213,7 @@ def generate_pattern_pool(
         item["area_m2"] * item["quantity_per_truss"] for item in blank_types
     )
     maximum_trusses_by_area = max(1, int(total_board_area // one_truss_blank_area))
+
     if compatibility.get("type_assignments"):
         stock_type_for_board = {
             board_id: stock_type["stock_type_id"]
@@ -263,6 +261,9 @@ def generate_pattern_pool(
                 feasible_type_ids_by_board[board["board_id"]]
             )
         ]
+        # A selected pattern cannot contain more of a blank type than the
+        # total demand at the global area upper bound. This is a safe exact
+        # pruning bound because the master MILP enforces equality, not surplus.
         limits = [
             maximum_trusses_by_area * int(blank_type["quantity_per_truss"])
             for blank_type in eligible_types
@@ -285,86 +286,18 @@ def generate_pattern_pool(
         stock_groups[key]["board_ids"].append(board["board_id"])
 
     patterns: list[dict[str, Any]] = []
-    complete = True
-    cache: dict[tuple[Any, ...], tuple[list[dict[str, Any]], bool, dict[str, Any]]] = {}
+    cache: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for key, group in stock_groups.items():
         eligible_types = group["eligible_types"]
-        limits = group["limits"]
         if key not in cache:
-            cached_patterns, board_complete = guillotine_patterns(
+            cache[key] = exact_tree_matching_guillotine_patterns(
                 eligible_types,
                 board_length_m=group["length_m"],
                 board_depth_m=group["depth_m"],
                 kerf_m=kerf_m,
-                limits=limits,
-                max_count_vectors=max_patterns_per_board,
+                limits=group["limits"],
             )
-            refinement = {
-                "model": packing_model,
-                "added_non_guillotine_patterns": 0,
-                "unresolved_non_guillotine_vectors": 0,
-                "checked_non_guillotine_vectors": 0,
-                "check_cap_reached": False,
-            }
-            if packing_model == "non_guillotine" and eligible_types:
-                vectors, vectors_complete = count_vectors(
-                    eligible_types,
-                    board_length_m=group["length_m"],
-                    board_depth_m=group["depth_m"],
-                    kerf_m=kerf_m,
-                    limits=limits,
-                    max_count_vectors=max_patterns_per_board,
-                )
-                board_complete = board_complete and vectors_complete
-                known = {
-                    tuple(pattern["type_counts"].get(item["type_id"], 0) for item in eligible_types)
-                    for pattern in cached_patterns
-                }
-                impossible: list[tuple[int, ...]] = []
-                for vector in vectors:
-                    if vector in known:
-                        continue
-                    if max_non_guillotine_checks is not None and refinement["checked_non_guillotine_vectors"] >= max_non_guillotine_checks:
-                        refinement["check_cap_reached"] = True
-                        break
-                    # Any piece longer than half a board must overlap in x with
-                    # every other such piece, so their combined depths must fit.
-                    long_depth = sum(
-                        quantity * (float(item["depth_m"]) + kerf_m)
-                        for quantity, item in zip(vector, eligible_types)
-                        if float(item["length_m"]) + kerf_m > group["length_m"] / 2
-                    )
-                    if long_depth > group["depth_m"] + 1e-9:
-                        continue
-                    if any(all(a <= b for a, b in zip(bad, vector)) for bad in impossible):
-                        continue
-                    refinement["checked_non_guillotine_vectors"] += 1
-                    layout, status, _ = unrestricted_pattern(
-                        eligible_types, vector,
-                        board_length_m=group["length_m"],
-                        board_depth_m=group["depth_m"],
-                        kerf_m=kerf_m,
-                        time_limit_s=non_guillotine_time_limit_s,
-                    )
-                    if layout is not None:
-                        used_area = sum(piece["length_m"] * piece["depth_m"] for piece in layout)
-                        cached_patterns.append({
-                            "type_counts": {
-                                item["type_id"]: quantity
-                                for item, quantity in zip(eligible_types, vector) if quantity
-                            },
-                            "layout": layout,
-                            "used_area_m2": used_area,
-                            "unused_area_m2": group["length_m"] * group["depth_m"] - used_area,
-                        })
-                        known.add(vector)
-                        refinement["added_non_guillotine_patterns"] += 1
-                    elif status == 2:
-                        impossible.append(vector)
-                    else:
-                        refinement["unresolved_non_guillotine_vectors"] += 1
-            cache[key] = (cached_patterns, board_complete, refinement)
-        cached_patterns, board_complete, refinement = cache[key]
+        cached_patterns = cache[key]
         patterns.extend(
             {
                 **pattern,
@@ -374,15 +307,7 @@ def generate_pattern_pool(
             }
             for pattern in cached_patterns
         )
-        complete = complete and board_complete
-    refinement_summary = {
-        "model": packing_model,
-        "added_non_guillotine_patterns": sum(value[2]["added_non_guillotine_patterns"] for value in cache.values()),
-        "unresolved_non_guillotine_vectors": sum(value[2]["unresolved_non_guillotine_vectors"] for value in cache.values()),
-        "checked_non_guillotine_vectors": sum(value[2]["checked_non_guillotine_vectors"] for value in cache.values()),
-        "check_cap_reached": any(value[2]["check_cap_reached"] for value in cache.values()),
-    }
-    return patterns, blank_types, complete, kerf_m, refinement_summary
+    return patterns, blank_types, kerf_m
 
 
 def solve_for_truss_count(
@@ -391,7 +316,7 @@ def solve_for_truss_count(
     blank_types: list[dict[str, Any]],
     truss_count: int,
     *,
-    time_limit_s: float,
+    time_limit_s: float | None,
 ) -> dict[str, Any]:
     """Choose unique-board patterns supplying the requested truss count."""
     type_ids = [item["type_id"] for item in blank_types]
@@ -439,12 +364,13 @@ def solve_for_truss_count(
         required,
         np.array([len(stock_groups[group_id]["board_ids"]) for group_id in stock_group_ids]),
     ))
+    options = {} if time_limit_s is None else {"time_limit": time_limit_s}
     result = milp(
         c=objective,
         integrality=np.ones(len(patterns)),
         bounds=Bounds(0.0, variable_upper),
         constraints=LinearConstraint(matrix.tocsr(), lower, upper),
-        options={"time_limit": time_limit_s},
+        options=options,
     )
     names = {0: "optimal", 1: "time_limit_or_iteration_limit", 2: "infeasible", 3: "unbounded", 4: "solver_error"}
     selected: list[dict[str, Any]] = []
@@ -477,7 +403,7 @@ def solve_maximum_truss_count(
     blank_types: list[dict[str, Any]],
     *,
     maximum_trusses: int,
-    time_limit_s: float,
+    time_limit_s: float | None,
 ) -> dict[str, Any]:
     """Maximize complete trusses in one pattern-oriented integer program."""
     type_ids = [item["type_id"] for item in blank_types]
@@ -538,12 +464,13 @@ def solve_maximum_truss_count(
     ))
     objective = np.zeros(pattern_count + 1)
     objective[truss_variable] = -1.0
+    options = {} if time_limit_s is None else {"time_limit": time_limit_s}
     result = milp(
         c=objective,
         integrality=np.ones(pattern_count + 1),
         bounds=Bounds(0.0, variable_upper),
         constraints=LinearConstraint(matrix.tocsr(), lower, upper),
-        options={"time_limit": time_limit_s},
+        options=options,
     )
     names = {
         0: "optimal",
@@ -595,22 +522,13 @@ def solve_maximum_truss_count(
 def evaluate_production_capacity(
     compatibility: dict[str, Any],
     *,
-    max_patterns_per_board: int = DEFAULT_MAX_GUILLOTINE_PATTERNS,
-    time_limit_s: float = 15.0,
+    time_limit_s: float | None = None,
     maximum_trusses: int | None = None,
-    packing_model: str = "guillotine",
-    non_guillotine_time_limit_s: float = 0.5,
-    max_non_guillotine_checks: int | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
-    """Maximize complete trusses, then minimize opened stock at that count."""
+    """Find the exact maximum under the finite guillotine-cutting model."""
     started = perf_counter()
-    patterns, blank_types, pattern_enumeration_complete, kerf_m, refinement = generate_pattern_pool(
-        compatibility, max_patterns_per_board=max_patterns_per_board,
-        packing_model=packing_model,
-        non_guillotine_time_limit_s=non_guillotine_time_limit_s,
-        max_non_guillotine_checks=max_non_guillotine_checks,
-    )
+    patterns, blank_types, kerf_m = generate_pattern_pool(compatibility)
     total_board_area = sum(
         float(board["length_m"]) * float(board["width_m"])
         for board in compatibility["boards"]
@@ -692,23 +610,22 @@ def evaluate_production_capacity(
         maximum_run["maximum_proven"] and search_limit >= area_upper_bound
     )
     return {
-        "schema": "truss_production_capacity_v3",
+        "schema": "truss_production_capacity_v4",
         "topology": compatibility.get("topology"),
         "status": "completed" if best else "no_feasible_truss_found",
         "capacity_type": (
-            "proven_maximum_under_enumerated_pattern_pool"
+            "exact_maximum_under_guillotine_cutting_model"
             if global_maximum_proven
-            else "feasible_lower_bound_under_enumerated_pattern_pool"
+            else "feasible_lower_bound_under_guillotine_cutting_model"
         ),
         "assumptions": {
-            "packing_model": "guillotine patterns" if packing_model == "guillotine" else "guillotine patterns augmented by continuous non-guillotine packing MILPs",
+            "packing_model": "exhaustive TreeMatching-style guillotine patterns",
             "member_multiplicity": "patterns allow repeated copies of every blank type",
             "optimization": "one MILP maximizes complete trusses; a second MILP minimizes opened-board area at that count",
             "cut_kerf_m": kerf_m,
-            "warning": "The maximum is relative to the enumerated pattern pool. If pattern enumeration was capped, untested layouts may permit more trusses.",
+            "scope": "Exact for the finite inventory, listed blank types, fixed orientation, and guillotine cuts. It does not claim optimality for unrestricted non-guillotine packing.",
         },
-        "pattern_enumeration_complete_for_guillotine_pool": pattern_enumeration_complete,
-        "pattern_refinement": refinement,
+        "pattern_enumeration_complete_for_guillotine_pool": True,
         "blank_types": blank_types,
         "summary": {
             "physical_boards": len(compatibility["boards"]),
@@ -736,24 +653,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Calculate repeated-truss inventory capacity.")
     parser.add_argument("--topology", required=True)
     parser.add_argument("--compatibility-dir", type=Path, default=DEFAULT_COMPATIBILITY_DIR)
-    parser.add_argument("--max-patterns-per-board", type=int, default=DEFAULT_MAX_GUILLOTINE_PATTERNS)
-    parser.add_argument("--time-limit-s", type=float, default=15.0)
+    parser.add_argument("--time-limit-s", type=float, default=None)
     parser.add_argument("--maximum-trusses", type=int, default=None)
-    parser.add_argument("--packing-model", choices=("guillotine", "non_guillotine"), default="guillotine")
-    parser.add_argument("--non-guillotine-time-limit-s", type=float, default=0.5)
-    parser.add_argument("--max-non-guillotine-checks", type=int, default=250)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
 
     compatibility = json.loads((args.compatibility_dir / f"{args.topology}.json").read_text(encoding="utf-8"))
     report = evaluate_production_capacity(
         compatibility,
-        max_patterns_per_board=args.max_patterns_per_board,
         time_limit_s=args.time_limit_s,
         maximum_trusses=args.maximum_trusses,
-        packing_model=args.packing_model,
-        non_guillotine_time_limit_s=args.non_guillotine_time_limit_s,
-        max_non_guillotine_checks=args.max_non_guillotine_checks,
     )
     output = args.output or args.compatibility_dir / f"{args.topology}_production_capacity.json"
     output.parent.mkdir(parents=True, exist_ok=True)

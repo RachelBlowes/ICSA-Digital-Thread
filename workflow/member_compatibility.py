@@ -118,19 +118,36 @@ def board_capacities(
 def member_requirement(
     member: dict[str, Any],
     demand: dict[str, Any],
+    optimized_section: dict[str, Any],
     nodes: dict[str, list[float]],
     *,
     trim_allowance_m: float,
 ) -> dict[str, Any]:
-    """Collect the geometry and all absolute reference demands for one member."""
+    """Collect force demands and the optimizer-selected minimum section."""
     axial = float(demand["axial_force_kN"])
     length_m = member_length_m(member, nodes)
+    width_cm = float(optimized_section["width_cm"])
+    depth_cm = float(optimized_section["depth_cm"])
+    if width_cm <= 0 or depth_cm <= 0:
+        raise ValueError(
+            f"Optimized section for {member['id']!r} must have positive width and depth."
+        )
     return {
         "member_id": member["id"],
         "group": member.get("group"),
         "element_type": member.get("element_type"),
         "member_length_m": length_m,
         "required_board_length_m": length_m + trim_allowance_m,
+        # Karamba's rectangular section convention is preserved throughout the
+        # workflow: width is out of plane, depth is the in-plane board width.
+        "minimum_out_of_plane_breadth_m": width_cm / 100.0,
+        "minimum_in_plane_depth_m": depth_cm / 100.0,
+        "optimized_section": {
+            "width_cm": width_cm,
+            "depth_cm": depth_cm,
+            "section_name": optimized_section.get("section_name"),
+            "section_family": optimized_section.get("section_family"),
+        },
         "axial_tension_demand_kN": max(axial, 0.0),
         "axial_compression_demand_kN": max(-axial, 0.0),
         "max_abs_bending_moment_demand_kNm": maximum_absolute(
@@ -160,6 +177,10 @@ def compatibility_for_board(
     checks = {
         "length": float(board["length_m"]) + tolerance
         >= float(requirement["required_board_length_m"]),
+        "optimized_in_plane_depth": float(board["width_m"]) + tolerance
+        >= float(requirement["minimum_in_plane_depth_m"]),
+        "optimized_out_of_plane_breadth": float(board["thickness_m"]) + tolerance
+        >= float(requirement["minimum_out_of_plane_breadth_m"]),
         "axial_tension": capacities["tension_capacity_kN"] + tolerance
         >= float(requirement["axial_tension_demand_kN"]),
         "axial_compression": capacities["compression_capacity_kN"] + tolerance
@@ -197,6 +218,8 @@ def build_demand_types(requirements: list[dict[str, Any]]) -> list[dict[str, Any
             round(float(requirement["axial_compression_demand_kN"]), 6),
             round(float(requirement["max_abs_bending_moment_demand_kNm"]), 6),
             round(float(requirement["max_abs_shear_demand_kN"]), 6),
+            round(float(requirement["minimum_in_plane_depth_m"]), 6),
+            round(float(requirement["minimum_out_of_plane_breadth_m"]), 6),
         )
         groups.setdefault(key, []).append(requirement)
 
@@ -207,6 +230,8 @@ def build_demand_types(requirements: list[dict[str, Any]]) -> list[dict[str, Any
         "axial_compression_demand_kN",
         "max_abs_bending_moment_demand_kNm",
         "max_abs_shear_demand_kN",
+        "minimum_in_plane_depth_m",
+        "minimum_out_of_plane_breadth_m",
     )
     for index, (key, members) in enumerate(sorted(groups.items(), key=lambda item: str(item[0])), 1):
         first = members[0]
@@ -263,6 +288,11 @@ def build_compatibility_report(
         raise ValueError("trim allowance must not be negative")
     if effective_length_factor <= 0:
         raise ValueError("effective length factor must be positive")
+    if analysis.get("analysis_type") != "cross_section_sizing":
+        raise ValueError(
+            "Compatibility requires a cross-section sizing analysis; rerun "
+            "the Karamba section optimizer."
+        )
 
     nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
     demands = {
@@ -272,11 +302,37 @@ def build_compatibility_report(
     if missing:
         raise ValueError("Analysis has no demand record for: " + ", ".join(missing))
 
+    optimized_section_items = list(analysis.get("optimized_sections", []))
+    optimized_section_ids = [item.get("member_id") for item in optimized_section_items]
+    duplicate_sections = sorted({
+        member_id for member_id in optimized_section_ids
+        if optimized_section_ids.count(member_id) > 1
+    })
+    if duplicate_sections:
+        raise ValueError(
+            "Section-sizing analysis contains duplicate optimized sections for: "
+            + ", ".join(str(member_id) for member_id in duplicate_sections)
+        )
+    optimized_sections = {
+        item["member_id"]: item
+        for item in optimized_section_items
+    }
+    missing_sections = [
+        member["id"] for member in model["members"]
+        if member["id"] not in optimized_sections
+    ]
+    if missing_sections:
+        raise ValueError(
+            "Section-sizing analysis has no optimized section for: "
+            + ", ".join(missing_sections)
+        )
+
     values_mpa = material_screening_values(inventory)
     requirements = [
         member_requirement(
             member,
             demands[member["id"]],
+            optimized_sections[member["id"]],
             nodes,
             trim_allowance_m=trim_allowance_m,
         )
@@ -337,7 +393,7 @@ def build_compatibility_report(
     }
 
     return {
-        "schema": "truss_board_compatibility_v2",
+        "schema": "truss_board_compatibility_v3",
         "status": "preliminary_screening_only",
         "topology": model.get("topology"),
         "source": {
@@ -349,6 +405,7 @@ def build_compatibility_report(
         "milling": inventory.get("milling", {}),
         "assumptions": {
             "section_orientation": "milled board width is in-plane depth; board thickness is out-of-plane breadth",
+            "sizing_source": "Karamba Optimize Cross Section; optimized section dimensions are minimum blank dimensions before Wood Handbook screening.",
             "trim_allowance_m": trim_allowance_m,
             "compression_model": "minimum of parallel-to-grain crushing and Euler buckling about weaker axis",
             "effective_length_factor": effective_length_factor,
