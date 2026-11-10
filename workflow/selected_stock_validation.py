@@ -66,6 +66,92 @@ def selected_stock_model(model: dict[str, Any], assignment: dict[str, Any]) -> d
     return selected
 
 
+def verify_selected_stock_equivalence(
+    model: dict[str, Any],
+    assignment: dict[str, Any],
+    compatibility: dict[str, Any],
+) -> dict[str, Any]:
+    """Verify that selected blanks meet the first Karamba sizing solution.
+
+    The initial sizing analysis and final selected-stock model have identical
+    topology, supports, loads, element types, and material.  For the linear
+    elastic reference model, selected rectangular sections that meet or exceed
+    the optimized in-plane depth and out-of-plane breadth cannot be less stiff
+    than the sizing solution in the checked directions.  This is a fast audit
+    replacement for rerunning Karamba; an explicit Karamba audit remains
+    available when requested.
+    """
+    tolerance_m = 1e-9
+    by_member = {item["member_id"]: item for item in assignment["assignments"]}
+    expected_members = {member["id"] for member in model["members"]}
+    if set(by_member) != expected_members:
+        raise ValueError("Assignment does not provide exactly one selected blank per model member.")
+
+    requirements = {
+        member_id: demand_type
+        for demand_type in compatibility.get("demand_types", [])
+        for member_id in demand_type.get("member_ids", [])
+    }
+    missing_requirements = sorted(expected_members.difference(requirements))
+    if missing_requirements:
+        raise ValueError(
+            "Compatibility report has no optimized-section requirement for: "
+            + ", ".join(missing_requirements)
+        )
+
+    material_id = model.get("reference_properties", {}).get("id")
+    inventory_material_id = compatibility.get("source", {}).get("material_id")
+    material_matches = bool(material_id and material_id == inventory_material_id)
+    sizing_deflection = compatibility.get("sizing_deflection")
+    sizing_passes = bool(sizing_deflection and sizing_deflection.get("passes"))
+    checks = []
+    for member_id in sorted(expected_members):
+        selected = by_member[member_id]
+        required = requirements[member_id]
+        selected_depth = float(selected["section"]["in_plane_depth_m"])
+        selected_breadth = float(selected["section"]["out_of_plane_breadth_m"])
+        minimum_depth = float(required["minimum_in_plane_depth_m"])
+        minimum_breadth = float(required["minimum_out_of_plane_breadth_m"])
+        depth_passes = selected_depth + tolerance_m >= minimum_depth
+        breadth_passes = selected_breadth + tolerance_m >= minimum_breadth
+        checks.append({
+            "member_id": member_id,
+            "board_id": selected["board_id"],
+            "selected_section": selected["section"],
+            "optimized_minimum_section": {
+                "in_plane_depth_m": minimum_depth,
+                "out_of_plane_breadth_m": minimum_breadth,
+            },
+            "depth_passes": depth_passes,
+            "breadth_passes": breadth_passes,
+            "passes": depth_passes and breadth_passes,
+        })
+    sections_pass = all(item["passes"] for item in checks)
+    return {
+        "schema": "selected_stock_validation_v2",
+        "validation_method": "selected_section_equivalence_to_karamba_sizing",
+        "status": "passed" if material_matches and sizing_passes and sections_pass else "failed",
+        "material": {
+            "sizing_material_id": material_id,
+            "selected_stock_material_id": inventory_material_id,
+            "matches": material_matches,
+        },
+        "deflection": {
+            **(sizing_deflection or {}),
+            "passes": sizing_passes,
+            "basis": "Initial Karamba Optimize Cross Section sizing run; no second Karamba solve.",
+        },
+        "members": checks,
+        "summary": {
+            "members": len(checks),
+            "members_passing": sum(item["passes"] for item in checks),
+            "optimized_sections_met": sections_pass,
+            "material_matches": material_matches,
+            "initial_sizing_deflection_passes": sizing_passes,
+        },
+    }
+
+
 def validate_selected_stock(
     model: dict[str, Any], assignment: dict[str, Any], compatibility: dict[str, Any], result: dict[str, Any]
 ) -> dict[str, Any]:

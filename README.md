@@ -54,7 +54,7 @@ It evaluates all 34 sampled species with their corresponding Wood Handbook
 material records, writes per-species workflow outputs to
 `outputs/tree_capacity_comparison/`, and saves the grouped bar plot to
 `outputs/visualizations/tree_topology_capacity.png`. A topology whose
-selected-stock Karamba validation fails is plotted as zero. Use `--species`
+selected-section equivalence audit fails is plotted as zero. Use `--species`
 and `--topologies` for a smaller trial run, and `--reuse-existing` to rebuild
 the aggregate chart without recomputing completed species.
 
@@ -67,7 +67,10 @@ python -m workflow.tree_capacity_distribution --samples 25
 This creates independent taper-tree realizations per species and saves
 `outputs/visualizations/tree_topology_capacity_violin.png`. Initial
 displacement-controlled section sizing is reused once per species; inventory,
-cutting capacity, and selected-stock Karamba validation are still rerun for
-every sample. Failed selected-stock validation is included as a zero in each
-violin distribution. Start with a small subset, for example
+cutting capacity, and selected-section equivalence audit are still rerun for
+every sample. The audit verifies that each selected blank meets or exceeds the
+optimized Karamba section from the initial sizing run; use
+`--verify-selected-stock` with `main.py` for an optional second Karamba audit.
+Failed selected-stock checks are included as a zero in each violin
+distribution. Start with a small subset, for example
 `--species "Red maple" --samples 5`, before launching the full study.

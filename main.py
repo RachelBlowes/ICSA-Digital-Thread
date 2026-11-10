@@ -219,6 +219,10 @@ def write_compatibility_reports(
                 trim_allowance_m=trim_allowance_m,
                 effective_length_factor=effective_length_factor,
             )
+            # Keep the initial Karamba L/180 result with the sizing-derived
+            # compatibility data. The selected-stock equivalence audit uses
+            # this instead of rerunning the same linear-elastic model.
+            report["sizing_deflection"] = dict(entry.get("sizing_deflection", {}))
             path = output_dir / f"{topology_name}.json"
             path.write_text(json.dumps(report, indent=2), encoding="utf-8")
             summary[topology_name] = {
@@ -312,10 +316,23 @@ def write_cutting_assignment_reports(
     )
 
 
-def write_selected_stock_validation_reports(models: dict[str, dict[str, Any]], compatibility_dir: Path, production_dir: Path, output_dir: Path) -> None:
-    """Validate representative trusses allocated from selected MILP cut patterns."""
-    from workflow.karamba_evaluator import evaluate_truss
-    from workflow.selected_stock_validation import representative_blank_assignment, selected_stock_model, validate_selected_stock
+def write_selected_stock_validation_reports(
+    models: dict[str, dict[str, Any]],
+    compatibility_dir: Path,
+    production_dir: Path,
+    output_dir: Path,
+    *,
+    verify_with_karamba: bool = False,
+) -> None:
+    """Audit selected sections, with an optional second Karamba verification."""
+    from workflow.selected_stock_validation import (
+        representative_blank_assignment,
+        selected_stock_model,
+        validate_selected_stock,
+        verify_selected_stock_equivalence,
+    )
+    if verify_with_karamba:
+        from workflow.karamba_evaluator import evaluate_truss
     output_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {}
     for name, model in models.items():
@@ -336,13 +353,25 @@ def write_selected_stock_validation_reports(models: dict[str, dict[str, Any]], c
             # file so a manual Karamba check cannot be mistaken for another
             # species' run.
             validation_model["selected_stock_validation"]["source"] = source
+            validation_model["selected_stock_validation"]["validation_mode"] = (
+                "karamba_audit" if verify_with_karamba else "section_equivalence"
+            )
             (output_dir / f"{name}_input.json").write_text(
                 json.dumps(validation_model, indent=2), encoding="utf-8"
             )
-            result = evaluate_truss(validation_model)
-            report = validate_selected_stock(model, assignment, compatibility, result)
+            if verify_with_karamba:
+                result = evaluate_truss(validation_model)
+                report = validate_selected_stock(model, assignment, compatibility, result)
+                report["validation_method"] = "selected_stock_karamba_audit"
+                report["analysis"] = result
+            else:
+                report = verify_selected_stock_equivalence(
+                    model, assignment, compatibility
+                )
             report["source"] = source
-            (output_dir / f"{name}.json").write_text(json.dumps({**report, "analysis": result}, indent=2), encoding="utf-8")
+            (output_dir / f"{name}.json").write_text(
+                json.dumps(report, indent=2), encoding="utf-8"
+            )
             summary[name] = {"status": report["status"], **report["summary"], "deflection": report["deflection"]}
             print(f"Selected-stock validation {name}: {report['status']}")
         except Exception as exc:
@@ -662,6 +691,11 @@ def main() -> None:
         action="store_true",
         help="Generate JSON and the SVG only; do not call Rhino.Compute/Karamba",
     )
+    parser.add_argument(
+        "--verify-selected-stock",
+        action="store_true",
+        help="Run the optional second Karamba audit using the actual selected blank sections",
+    )
     args = parser.parse_args()
 
     default_inventory, default_inventory_visualization = inventory_paths(
@@ -759,6 +793,7 @@ def main() -> None:
         compatibility_output_dir,
         production_capacity_output_dir,
         args.output_dir / "selected_stock_validation",
+        verify_with_karamba=args.verify_selected_stock,
     )
     from workflow.visualize_production_capacity import render as render_production_capacity
 

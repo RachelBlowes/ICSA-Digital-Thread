@@ -4,8 +4,8 @@ Run from the repository root, for example::
 
     python -m workflow.tree_capacity_comparison
 
-The study keeps each species in its own output directory.  A plotted capacity
-is zero whenever its selected-stock Karamba validation does not pass.
+The study keeps each species in its own output directory. A plotted capacity
+is zero whenever its selected-section equivalence audit does not pass.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
         values = [lookup[(name, topology)]["plotted_truss_count"] for name in species]
         axis.barh(y + offset, values, height=bar_height * 0.92, color=COLORS[index % len(COLORS)], label=topology.replace("_", " ").title())
         # A red marker makes an otherwise invisible zero explicitly legible as
-        # a structurally invalid selected-stock truss, rather than no material.
+        # a selected-section-equivalence failure, rather than no material.
         invalid = [
             row for row, name in enumerate(species)
             if lookup[(name, topology)]["status"] == "structurally_infeasible"
@@ -114,7 +114,7 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
     axis.invert_yaxis()
     axis.set_xlabel("complete trusses from one sampled tree", color=INK)
     axis.set_title("STRUCTURALLY VALIDATED TRUSS PRODUCTION BY SAMPLED TREE", loc="left", color=INK, fontweight="bold", pad=16)
-    axis.text(0, 1.01, "Bars use species-specific Wood Handbook material records. Red × = a production plan existed, but selected-stock Karamba validation failed; plotted capacity is zero.", transform=axis.transAxes, color=MUTED, fontsize=8.5, va="bottom")
+    axis.text(0, 1.01, "Bars use species-specific Wood Handbook material records. Red × = a production plan existed, but its selected sections did not meet the Karamba sizing target; plotted capacity is zero.", transform=axis.transAxes, color=MUTED, fontsize=8.5, va="bottom")
     axis.grid(axis="x", color="#dce9ec", linewidth=0.7)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
@@ -137,6 +137,7 @@ def run_study(
     maximum_trusses: int | None,
     production_time_limit_s: float | None,
     reuse_existing: bool,
+    verify_selected_stock: bool = False,
 ) -> list[dict[str, Any]]:
     """Run the complete species-specific pipeline and write comparison data."""
     trees = comparison_tree_geometries(seed=seed, stations=stations)
@@ -188,6 +189,7 @@ def run_study(
         write_selected_stock_validation_reports(
             {name: models[name] for name in compatible}, compatibility_dir,
             production_dir, validation_dir,
+            verify_with_karamba=verify_selected_stock,
         )
         species_records = _records_for_species(species, topologies, production_dir, validation_dir)
         report_path.write_text(json.dumps(species_records, indent=2), encoding="utf-8")
@@ -215,12 +217,13 @@ def main() -> None:
     parser.add_argument("--maximum-trusses", type=int, default=None)
     parser.add_argument("--production-time-limit-s", type=float, default=None)
     parser.add_argument("--reuse-existing", action="store_true", help="Reuse completed per-species capacity records instead of rerunning them")
+    parser.add_argument("--verify-selected-stock", action="store_true", help="Run an optional second Karamba audit for each selected-stock truss")
     args = parser.parse_args()
     run_study(
         species_names=args.species, topologies=args.topologies, output_dir=args.output_dir,
         plot_output=args.plot_output, seed=args.seed, stations=args.stations,
         maximum_trusses=args.maximum_trusses, production_time_limit_s=args.production_time_limit_s,
-        reuse_existing=args.reuse_existing,
+        reuse_existing=args.reuse_existing, verify_selected_stock=args.verify_selected_stock,
     )
 
 

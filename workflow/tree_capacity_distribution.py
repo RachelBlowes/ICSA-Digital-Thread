@@ -5,8 +5,8 @@ Example::
     python -m workflow.tree_capacity_distribution --samples 25
 
 Initial Karamba section sizing is run once per species and reused for every
-tree realization.  Every realization still receives its own board inventory,
-cutting optimization, and selected-stock Karamba validation.
+tree realization. Every realization still receives its own board inventory,
+cutting optimization, and selected-section equivalence audit.
 """
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
     for axis in axes[len(topologies):]:
         axis.axis("off")
     figure.suptitle("TREE-SAMPLE VARIABILITY IN STRUCTURALLY VALIDATED TRUSS CAPACITY", x=0.02, ha="left", color=INK, fontsize=18, fontweight="bold")
-    figure.text(0.02, 0.945, "One violin per species. Each point comes from a separate sampled taper tree, inventory, cutting solve, and selected-stock Karamba validation. Failed validation contributes zero.", color=MUTED, fontsize=9)
+    figure.text(0.02, 0.945, "One violin per species. Each point comes from a separate sampled taper tree, inventory, cutting solve, and selected-section equivalence audit. Failed checks contribute zero.", color=MUTED, fontsize=9)
     figure.tight_layout(rect=(0, 0, 1, 0.92))
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=180, facecolor="white", bbox_inches="tight")
@@ -150,6 +150,7 @@ def run_study(
     maximum_trusses: int | None,
     production_time_limit_s: float | None,
     reuse_existing: bool,
+    verify_selected_stock: bool = False,
 ) -> list[dict[str, Any]]:
     if samples < 2:
         raise ValueError("At least two tree samples per species are required for a violin plot.")
@@ -210,6 +211,7 @@ def run_study(
             write_selected_stock_validation_reports(
                 {name: models[name] for name in compatible}, compatibility_dir,
                 production_dir, validation_dir,
+                verify_with_karamba=verify_selected_stock,
             )
             rows = _sample_records(species, sample_index + 1, tree, topologies, production_dir, validation_dir)
             record_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
@@ -238,12 +240,14 @@ def main() -> None:
     parser.add_argument("--maximum-trusses", type=int, default=None)
     parser.add_argument("--production-time-limit-s", type=float, default=None)
     parser.add_argument("--reuse-existing", action="store_true", help="Reuse completed sizing and sample records")
+    parser.add_argument("--verify-selected-stock", action="store_true", help="Run an optional second Karamba audit for every selected-stock sample")
     args = parser.parse_args()
     run_study(
         species_names=args.species, topologies=args.topologies, samples=args.samples,
         output_dir=args.output_dir, plot_output=args.plot_output, seed=args.seed,
         stations=args.stations, maximum_trusses=args.maximum_trusses,
         production_time_limit_s=args.production_time_limit_s, reuse_existing=args.reuse_existing,
+        verify_selected_stock=args.verify_selected_stock,
     )
 
 

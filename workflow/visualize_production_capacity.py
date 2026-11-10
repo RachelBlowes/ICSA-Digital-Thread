@@ -246,7 +246,15 @@ def draw_topology_capacity(
             va="top",
         )
     elif validation_status == "passed":
-        axis.text(0.02, -0.56, "selected-stock validation: passed", transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
+        method = validation.get("validation_method")
+        label = (
+            "selected-section equivalence: passed"
+            if method == "selected_section_equivalence_to_karamba_sizing"
+            else "selected-stock Karamba audit: passed"
+            if method == "selected_stock_karamba_audit"
+            else "selected-stock validation: passed"
+        )
+        axis.text(0.02, -0.56, label, transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
     elif validation_status == "error":
         axis.text(0.02, -0.56, "selected-stock validation: analysis error", transform=axis.transAxes, color=RUST, fontsize=7.2, fontweight="bold")
     section_items = [
