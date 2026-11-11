@@ -1,4 +1,9 @@
-"""Generate comparable reference-analysis models for one or more truss topologies.
+"""Run the single-tree tree-to-truss workflow.
+
+The no-argument invocation is intentionally the normal working mode: one
+sampled Red maple tree (seed 78), all configured truss topologies, and the
+current Wood Handbook material workflow. Larger all-species studies are kept
+in their dedicated modules so they cannot be triggered accidentally here.
 
 Examples:
     python main.py
@@ -48,6 +53,16 @@ INVENTORY_DIRECTORY = Path("outputs/inventory/current")
 LOG_LENGTH_M = 6.0
 KERF_MM = 3.175
 BOARD_THICKNESS_MM = 38.1
+
+# Default execution is deliberately ONE selected tree:
+#   python main.py
+#   → Red maple, reproducible seed 78, all configured topologies.
+#
+# Larger previously tested Monte Carlo study (run this *instead* of main.py):
+# python -m workflow.tree_capacity_distribution --samples 25
+#
+# One sampled tree per species, rather than a distribution:
+# python -m workflow.tree_capacity_comparison
 
 
 def build_models(

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,17 +16,37 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon, Rectangle
 
 
-INK = "#253c40"
-TEAL = "#247d83"
-RUST = "#ba6b34"
-MUTED = "#65777a"
-PALE = "#dce9ec"
-CREAM = "#f3ece1"
-TYPE_COLORS = ("#247d83", "#ba6b34", "#6e9f6b", "#7f6aa2", "#5e9fb4", "#c47b9b", "#b7a437")
+# Paul Tol, Muted qualitative palette. Neutrals are intentionally restrained
+# so the blank-type colours remain legible in dense cutting layouts.
+INK = "#332288"       # indigo
+TEAL = "#44AA99"      # teal
+RUST = "#CC6677"      # rose
+MUTED = "#667075"
+PALE = "#E8EEF0"
+CREAM = "#F5F1E8"
+TYPE_COLORS = (
+    "#332288",  # indigo
+    "#88CCEE",  # cyan
+    "#44AA99",  # teal
+    "#117733",  # green
+    "#999933",  # olive
+    "#DDCC77",  # sand
+    "#CC6677",  # rose
+    "#882255",  # wine
+    "#AA4499",  # purple
+)
 
 
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def board_label(board_id: str) -> str:
+    """Return a compact, globally unambiguous physical-slab label."""
+    match = re.search(r"log_(\d+)_board_(\d+)$", board_id, flags=re.IGNORECASE)
+    if match:
+        return f"Log {int(match.group(1))}_Slab {int(match.group(2))}"
+    return board_id
 
 
 def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
@@ -49,8 +70,8 @@ def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
         )
         axis.text(max_radius + 0.06, (start + end) / 2, f"{log['id']}\n{log['length_m']:.2f} m", color=color, fontsize=8, va="center")
     crown = inventory["tree"]["sampled_dimensions"]["crown_base_m"]
-    axis.axhline(crown, color="#cc79a7", linestyle=(0, (3, 3)), linewidth=1)
-    axis.text(-max_radius - 0.05, crown, "crown base", color="#cc79a7", fontsize=7, ha="right", va="center")
+    axis.axhline(crown, color="#AA4499", linestyle=(0, (3, 3)), linewidth=1)
+    axis.text(-max_radius - 0.05, crown, "crown base", color="#AA4499", fontsize=7, ha="right", va="center")
     axis.set_xlim(-max_radius - 0.55, max_radius + 0.55)
     axis.set_ylim(-0.2, inventory["usable_sawing_height_m"] + 0.3)
     axis.axis("off")
@@ -181,7 +202,7 @@ def draw_topology_capacity(
             color = type_colors[blank_type["type_id"]]
             line_width = 1.1 + 6.2 * depth / max_depth
         else:
-            color = "#cbd5e1"
+            color = PALE
             line_width = 1.0
         axis.plot(
             [start[0], end[0]],
@@ -240,7 +261,7 @@ def draw_topology_capacity(
             -0.56,
             "STRUCTURALLY INFEASIBLE\nselected-stock validation: " + ", ".join(failed_checks or ["failed"]),
             transform=axis.transAxes,
-            color="#b91c1c",
+            color=RUST,
             fontsize=7.2,
             fontweight="bold",
             va="top",
@@ -257,22 +278,206 @@ def draw_topology_capacity(
         axis.text(0.02, -0.56, label, transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
     elif validation_status == "error":
         axis.text(0.02, -0.56, "selected-stock validation: analysis error", transform=axis.transAxes, color=RUST, fontsize=7.2, fontweight="bold")
-    section_items = [
-        f"{blank_type['type_id']} {blank_type['depth_m'] * 1000:.0f}×{blank_type['thickness_m'] * 1000:.0f}"
-        for blank_type in blank_types
+
+
+def selected_report(reports: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """Return the structurally accepted report with the largest capacity."""
+    candidates = [
+        report for report in reports.values()
+        if report.get("best_solution")
+        and int(report.get("summary", {}).get("proved_feasible_truss_count", 0)) > 0
     ]
-    for line_index in range(0, len(section_items), 4):
-        axis.text(
-            0.02,
-            0.91 - 0.075 * (line_index // 4),
-            "   ".join(section_items[line_index:line_index + 4]),
-            transform=axis.transAxes,
-            color=MUTED,
-            fontsize=5.3,
-            va="top",
-        )
+    return max(candidates, key=lambda item: item["summary"]["proved_feasible_truss_count"]) if candidates else None
 
 
+def draw_primary_truss(axis: Any, model: dict[str, Any], report: dict[str, Any]) -> None:
+    """Draw the selected leading topology without dashboard annotations."""
+    nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
+    by_member = {
+        member_id: blank
+        for blank in report.get("blank_types", [])
+        for member_id in blank["member_ids"]
+    }
+    blanks = report.get("blank_types", [])
+    maximum_depth = max((float(blank["depth_m"]) for blank in blanks), default=1.0)
+    colors = {blank["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)] for index, blank in enumerate(blanks)}
+    for member in model["members"]:
+        start, end = nodes[member["start_node"]], nodes[member["end_node"]]
+        blank = by_member.get(member["id"])
+        color = colors.get(blank["type_id"], PALE) if blank else PALE
+        width = 1.4 + (5.0 * float(blank["depth_m"]) / maximum_depth if blank else 0.0)
+        axis.plot([start[0], end[0]], [start[2], end[2]], color=color, linewidth=width, solid_capstyle="round")
+        if blank:
+            axis.text((start[0] + end[0]) / 2, (start[2] + end[2]) / 2, blank["type_id"], color="white", fontsize=7, fontweight="bold", ha="center", va="center")
+    axis.set_aspect("equal", adjustable="box")
+    axis.axis("off")
+    geometry = model["geometry"]
+    axis.set_title(f"{model['topology'].replace('_', ' ').title()} truss", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(.5, -.10, f"{geometry['span_m']:.2f} m span  |  {geometry['rise_m']:.2f} m rise", transform=axis.transAxes, ha="center", color=MUTED, fontsize=8)
+
+
+def draw_blank_schedule(axis: Any, report: dict[str, Any]) -> None:
+    """List the cut blank catalogue required for one leading truss."""
+    blanks = report.get("blank_types", [])
+    axis.axis("off")
+    axis.set_title("Required lumber boards / one truss", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    y = .92
+    for index, blank in enumerate(blanks):
+        color = TYPE_COLORS[index % len(TYPE_COLORS)]
+        depth = float(blank["depth_m"]) * 1000
+        thickness = float(blank["thickness_m"]) * 1000
+        axis.add_patch(Rectangle((.01, y - .035), .026, .026, transform=axis.transAxes, facecolor=color, edgecolor="none"))
+        axis.text(.05, y, f"{blank['type_id']}   {blank['quantity_per_truss']} x {blank['length_m']:.2f} m x {depth:.0f} x {thickness:.0f} mm", transform=axis.transAxes, color=INK, fontsize=8.3, va="top")
+        members = ", ".join(blank["member_ids"])
+        axis.text(.05, y - .045, members, transform=axis.transAxes, color=MUTED, fontsize=6.8, va="top")
+        y -= .13
+        if y < .06:
+            break
+    axis.text(.01, .02, "Colours identify lumber-board types; labels are local to this topology.", transform=axis.transAxes, color=MUTED, fontsize=6.8)
+
+
+def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
+    """Draw retained logs in sequence, styled like the reference production sheet."""
+    logs = inventory["logs"]
+    total = sum(float(log["length_m"]) for log in logs)
+    x = 0.0
+    for index, log in enumerate(logs):
+        length = float(log["length_m"])
+        diameter = float(log["butt_diameter_cm"]) / 100.0
+        height = max(.22, min(.65, diameter))
+        axis.add_patch(Rectangle((x, -.5 * height), length, height, facecolor=CREAM, edgecolor="#999933", linewidth=1.0))
+        axis.text(x + length / 2, -.5 * height - .12, f"{length:.2f} m", ha="center", va="top", fontsize=7.5, color=INK)
+        axis.text(x + length / 2, .5 * height + .10, log["id"].replace("sampled_", ""), ha="center", va="bottom", fontsize=7, color=MUTED)
+        x += length
+        if index < len(logs) - 1:
+            axis.axvline(x, ymin=.34, ymax=.66, color="#999933", linewidth=1.2)
+    species = inventory["source"]["tree_species"]
+    axis.set_xlim(-.1, total + .1)
+    axis.set_ylim(-.75, .85)
+    axis.axis("off")
+    axis.set_title("Stem and retained logs", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(total / 2, .67, f"{species}  |  {total:.2f} m usable stem", ha="center", color=MUTED, fontsize=8)
+
+
+def draw_inventory_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
+    """Show labelled physical boards; selected IDs match the cutting-plan grid."""
+    boards_by_log: dict[str, list[dict[str, Any]]] = {}
+    for board in inventory["boards"]:
+        boards_by_log.setdefault(board["source_log_id"], []).append(board)
+    selected_ids = {
+        pattern["board_id"]
+        for pattern in report.get("best_solution", {}).get("selected_patterns", [])
+    }
+    columns = list(boards_by_log)
+    maximum = max(len(items) for items in boards_by_log.values())
+    max_length = max(float(board["length_m"]) for board in inventory["boards"])
+    for column, log_id in enumerate(columns):
+        boards = sorted(boards_by_log[log_id], key=lambda item: -float(item["width_m"]))
+        axis.text(column + .43, maximum + .75, log_id.replace("sampled_", ""), ha="center", fontsize=7.5, color=INK)
+        for row, board in enumerate(boards):
+            width = .76 * float(board["length_m"]) / max_length
+            height = max(.12, .7 * float(board["width_m"]) / max(float(item["width_m"]) for item in boards))
+            selected = board["id"] in selected_ids
+            x0, y0 = column + .05, maximum - row
+            axis.add_patch(Rectangle(
+                (x0, y0), width, height,
+                facecolor="#E6F2EC" if selected else CREAM,
+                edgecolor=TEAL if selected else "#999933",
+                linewidth=1.0 if selected else .55,
+            ))
+            axis.text(
+                x0 + width / 2, y0 + height / 2,
+                board_label(board["id"]),
+                ha="center", va="center", fontsize=5.5,
+                color=INK if selected else MUTED,
+                fontweight="bold" if selected else "normal",
+            )
+    axis.set_xlim(0, len(columns))
+    axis.set_ylim(-.3, maximum + 1.2)
+    axis.axis("off")
+    area = sum(float(board["length_m"]) * float(board["width_m"]) for board in inventory["boards"])
+    axis.set_title(f"Milled slab inventory  |  {len(inventory['boards'])} slabs  |  {area:.2f} m2", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(0, -.10, "Teal outline = slab used in the selected guillotine plan; Log #_Slab # matches the cutting-plan label.", transform=axis.transAxes, color=MUTED, fontsize=6.8)
+
+
+def draw_capacity_comparison(axis: Any, reports: dict[str, dict[str, Any]], validations: dict[str, dict[str, Any]]) -> None:
+    """Compact capacity comparison; validation status is encoded by colour."""
+    names = sorted(reports)
+    values = [int(reports[name].get("summary", {}).get("proved_feasible_truss_count", 0)) for name in names]
+    colors = [
+        TEAL if validations.get(name, {}).get("status") == "passed"
+        else RUST if validations.get(name, {}).get("status") == "failed"
+        else "#999933" if value else PALE
+        for name, value in zip(names, values)
+    ]
+    axis.barh(range(len(names)), values, color=colors, height=.62)
+    for row, value in enumerate(values):
+        axis.text(value + max(0.15, max(values, default=1) * .012), row, str(value), va="center", fontsize=8, color=INK)
+    axis.set_yticks(range(len(names)), [name.replace("_", " ").title() for name in names], fontsize=8)
+    axis.invert_yaxis()
+    axis.grid(axis="x", color=PALE, linewidth=.65)
+    axis.set_axisbelow(True)
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+    axis.set_xlabel("reported complete trusses  (teal: accepted; rose: failed; olive: unchecked)", fontsize=7.5, color=MUTED)
+    axis.set_title("Topology capacity comparison", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+
+
+def draw_solver_summary(axis: Any, report: dict[str, Any], validation: dict[str, Any] | None) -> None:
+    """Put the primary optimization result in the visual centre of the sheet."""
+    axis.axis("off")
+    summary = report["summary"]
+    capacity = int(summary["proved_feasible_truss_count"])
+    elapsed = float(summary.get("production_capacity_seconds", 0.0))
+    runs = report.get("runs", [])
+    lp = sum(float(run.get("lp_solve_seconds", 0.0)) for run in runs)
+    pricing = sum(float(run.get("pricing_seconds", 0.0)) for run in runs)
+    integer = sum(float(run.get("integer_solve_seconds", 0.0)) for run in runs)
+    method = (validation or {}).get("validation_method", "")
+    audit = "Selected-section equivalence: passed" if method == "selected_section_equivalence_to_karamba_sizing" else "Selected-stock check: " + str((validation or {}).get("status", "not run"))
+    axis.text(.5, .76, f"Maximum complete trusses: {capacity}", ha="center", color=INK, fontsize=20, fontweight="bold")
+    axis.text(.5, .48, f"TOTAL OPTIMIZATION WALL TIME: {elapsed:.2f} s", ha="center", color="#117733", fontsize=13, fontweight="bold", bbox={"boxstyle": "round,pad=.45", "facecolor": "#E6F2EC", "edgecolor": TEAL})
+    axis.text(.5, .23, f"LP {lp:.2f} s  |  pricing {pricing:.2f} s  |  integer master {integer:.2f} s  |  {summary.get('generated_patterns', 0)} generated columns", ha="center", color=INK, fontsize=8.5)
+    axis.text(.5, .06, f"{summary.get('physical_boards', 0)} physical boards  |  area bound {summary.get('area_upper_bound_trusses', 0)} trusses  |  {audit}", ha="center", color=MUTED, fontsize=8)
+
+
+def draw_cutting_layout_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
+    """Draw the selected board layouts in a compact reference-sheet grid."""
+    by_id = {board["id"]: board for board in inventory["boards"]}
+    patterns = report.get("best_solution", {}).get("selected_patterns", [])
+    used = {pattern["board_id"] for pattern in patterns}
+    blanks = report.get("blank_types", [])
+    colors = {blank["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)] for index, blank in enumerate(blanks)}
+    columns = 5
+    cell_width, cell_height = 1.0, .25
+    gap_x, gap_y = .18, .16
+    rows = max(1, (len(patterns) + columns - 1) // columns)
+    max_length = max(float(board["length_m"]) for board in by_id.values())
+    max_depth = max(float(board["width_m"]) for board in by_id.values())
+    for index, pattern in enumerate(patterns):
+        column, row = index % columns, index // columns
+        x0 = column * (cell_width + gap_x)
+        y0 = (rows - row - 1) * (cell_height + gap_y)
+        board = by_id[pattern["board_id"]]
+        width = cell_width * float(board["length_m"]) / max_length
+        height = cell_height * max(.16, float(board["width_m"]) / max_depth)
+        axis.add_patch(Rectangle((x0, y0), width, height, facecolor="white", edgecolor=INK, linewidth=.6))
+        for piece in pattern.get("layout", []):
+            axis.add_patch(Rectangle((x0 + cell_width * float(piece["x_m"]) / max_length, y0 + cell_height * float(piece["y_m"]) / max_depth), cell_width * float(piece["length_m"]) / max_length, cell_height * float(piece["depth_m"]) / max_depth, facecolor=colors.get(piece["type_id"], PALE), edgecolor="white", linewidth=.22))
+        axis.text(x0, y0 + height + .035, board_label(board["id"]), fontsize=5.7, color=MUTED)
+    intact = [board for board_id, board in by_id.items() if board_id not in used]
+    intact_y = -.43
+    for index, board in enumerate(intact):
+        x0 = (index % columns) * (cell_width + gap_x)
+        y0 = intact_y - (index // columns) * (cell_height + .08)
+        width = cell_width * float(board["length_m"]) / max_length
+        height = cell_height * max(.16, float(board["width_m"]) / max_depth)
+        axis.add_patch(Rectangle((x0, y0), width, height, facecolor="white", edgecolor=MUTED, linewidth=.55))
+    axis.text(0, intact_y + .18, f"Remaining intact boards: {len(intact)}", color=MUTED, fontsize=7.5)
+    axis.set_xlim(-.05, columns * (cell_width + gap_x) - gap_x + .1)
+    axis.set_ylim(intact_y - max(0, (len(intact) - 1) // columns) * (cell_height + .08) - .08, rows * (cell_height + gap_y) + .2)
+    axis.axis("off")
+    axis.set_title("Selected guillotine slab cutting plan", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
 def render(
     inventory: dict[str, Any],
     reports: dict[str, dict[str, Any]],
@@ -280,30 +485,64 @@ def render(
     output: Path,
     validation_reports: dict[str, dict[str, Any]] | None = None,
 ) -> None:
-    """Render the complete production-capacity dashboard."""
-    figure = plt.figure(figsize=(18, 13), facecolor="white")
+    """Render a production sheet styled around the selected best topology."""
+    validation_reports = validation_reports or {}
+    primary = selected_report(reports)
+    if primary is None:
+        figure, axis = plt.subplots(figsize=(12, 7), facecolor="white")
+        axis.text(.5, .5, "No feasible production plan for the current inventory", ha="center", va="center", color=MUTED, fontsize=16)
+        axis.axis("off")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(output, dpi=180, facecolor="white")
+        plt.close(figure)
+        return
+
+    topology = primary["topology"]
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure.text(0.04, 0.965, "TREE → BOARD INVENTORY → TRUSS PRODUCTION CAPACITY", fontsize=22, fontweight="bold", color=INK)
-    figure.text(0.04, 0.938, f"{inventory['source']['tree_species']} sample  ·  DBH {dimensions['dbh_cm']:.1f} cm  ·  height {dimensions['total_height_m']:.2f} m  ·  crown base {dimensions['crown_base_m']:.2f} m  ·  {inventory['summary']['boards']} physical boards", fontsize=10.5, color=MUTED)
+    figure = plt.figure(figsize=(17, 24), facecolor="white")
+    grid = figure.add_gridspec(30, 12, left=.055, right=.96, bottom=.035, top=.92, hspace=1.12, wspace=.95)
+    figure.text(.5, .962, f"{inventory['source']['tree_species']} sampled tree / {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
+    figure.text(.5, .940, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
+    figure.text(.5, .922, "Colours: required lumber-board types  |  outlined rectangles: retained intact slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
 
-    stem_axis = figure.add_axes([0.05, 0.59, 0.18, 0.28])
-    inventory_axis = figure.add_axes([0.29, 0.62, 0.26, 0.22])
-    cutting_axis = figure.add_axes([0.62, 0.60, 0.32, 0.27])
-    draw_stem(stem_axis, inventory)
-    draw_milled_inventory(inventory_axis, inventory)
-    draw_cutting_plan(cutting_axis, inventory, reports)
+    truss_axis = figure.add_subplot(grid[0:5, 0:4])
+    schedule_axis = figure.add_subplot(grid[0:5, 4:8])
+    stem_axis = figure.add_subplot(grid[0:5, 8:12])
+    inventory_axis = figure.add_subplot(grid[5:10, 0:6])
+    capacity_axis = figure.add_subplot(grid[5:10, 7:12])
+    summary_axis = figure.add_subplot(grid[10:12, 0:12])
+    cutting_axis = figure.add_subplot(grid[12:21, 0:12])
+    alternatives_title_axis = figure.add_subplot(grid[21:22, 0:12])
 
-    figure.text(0.04, 0.535, "04  TOPOLOGY PRODUCTION COMPARISON", fontsize=13, fontweight="bold", color=INK)
-    figure.text(0.04, 0.512, "Each topology is optimized independently with delayed column generation. A nonzero saw kerf is conservatively padded, so results are labelled as feasible lower bounds unless the report explicitly certifies a zero-kerf maximum.", fontsize=9, color=MUTED)
+    draw_primary_truss(truss_axis, models[topology], primary)
+    draw_blank_schedule(schedule_axis, primary)
+    draw_log_schematic(stem_axis, inventory)
+    draw_inventory_grid(inventory_axis, inventory, primary)
+    draw_capacity_comparison(capacity_axis, reports, validation_reports)
+    draw_solver_summary(summary_axis, primary, validation_reports.get(topology))
+    draw_cutting_layout_grid(cutting_axis, inventory, primary)
 
-    names = sorted(models)
-    for index, topology_name in enumerate(names):
+    alternatives_title_axis.axis("off")
+    alternatives_title_axis.text(
+        0, .5, "Alternative topology schedules",
+        color=INK, fontsize=13, fontweight="bold", va="center",
+    )
+    alternatives_title_axis.text(
+        .31, .5,
+        "Each is independently sized, stock-screened, and optimized against the same tree inventory.",
+        color=MUTED, fontsize=8, va="center",
+    )
+    for index, name in enumerate(sorted(models)):
         row, column = divmod(index, 3)
-        axis = figure.add_axes([0.06 + column * 0.31, 0.29 - row * 0.22, 0.23, 0.14])
-        draw_topology_capacity(axis, models[topology_name], reports.get(topology_name, {}), (validation_reports or {}).get(topology_name))
-
-    figure.text(0.04, 0.055, "READING THE STUDY", fontsize=10, fontweight="bold", color=INK)
-    figure.text(0.04, 0.033, "Board rectangles are to shared length/depth scale. Coloured rectangles are member blanks from the selected best production plan; white space is retained board remainder. Red structural labels mean the second, selected-stock Karamba analysis failed deflection or member-capacity checks.", fontsize=8.4, color=MUTED, wrap=True)
+        topology_axis = figure.add_subplot(
+            grid[22 + row * 4:26 + row * 4, column * 4:(column + 1) * 4]
+        )
+        draw_topology_capacity(
+            topology_axis,
+            models[name],
+            reports.get(name, {}),
+            validation_reports.get(name),
+        )
 
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=180, facecolor="white")
