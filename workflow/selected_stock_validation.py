@@ -1,4 +1,4 @@
-"""Validate a one-board-per-member assignment with selected Karamba sections."""
+"""Validate a one-slab-per-member assignment with selected Karamba sections."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def selected_stock_model(model: dict[str, Any], assignment: dict[str, Any]) -> d
     material = dict(model["reference_properties"]["material"])
     by_member = {item["member_id"]: item for item in assignment["assignments"]}
     if set(by_member) != {member["id"] for member in model["members"]}:
-        raise ValueError("Assignment does not provide exactly one board for every model member.")
+        raise ValueError("Assignment does not provide exactly one slab for every model member.")
     stock_items = []
     for member in selected["members"]:
         item = by_member[member["id"]]
@@ -61,7 +61,7 @@ def selected_stock_model(model: dict[str, Any], assignment: dict[str, Any]) -> d
     selected["stock_items"] = stock_items
     selected["selected_stock_validation"] = {
         "assignment_schema": assignment.get("schema"),
-        "section_source": "representative production-pattern blank assignment",
+        "section_source": "representative production-pattern lumber-board assignment",
     }
     return selected
 
@@ -71,7 +71,7 @@ def verify_selected_stock_equivalence(
     assignment: dict[str, Any],
     compatibility: dict[str, Any],
 ) -> dict[str, Any]:
-    """Verify that selected blanks meet the first Karamba sizing solution.
+    """Verify that selected lumber boards meet the first Karamba sizing solution.
 
     The initial sizing analysis and final selected-stock model have identical
     topology, supports, loads, element types, and material.  For the linear
@@ -85,7 +85,7 @@ def verify_selected_stock_equivalence(
     by_member = {item["member_id"]: item for item in assignment["assignments"]}
     expected_members = {member["id"] for member in model["members"]}
     if set(by_member) != expected_members:
-        raise ValueError("Assignment does not provide exactly one selected blank per model member.")
+        raise ValueError("Assignment does not provide exactly one selected lumber board per model member.")
 
     requirements = {
         member_id: demand_type

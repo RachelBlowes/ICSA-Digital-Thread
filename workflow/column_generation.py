@@ -1,4 +1,4 @@
-"""TreeFrame-style delayed column generation for finite board inventories.
+"""TreeFrame-style delayed column generation for finite slab inventories.
 
 The pricing problem is an unbounded guillotine slicing dynamic program.  It
 creates columns only when their LP reduced cost is negative, avoiding the

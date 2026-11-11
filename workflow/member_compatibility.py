@@ -1,7 +1,7 @@
-"""Create board-to-member feasibility data for the future assignment MILP.
+"""Create slab-to-member feasibility data for the future assignment MILP.
 
 This is a preliminary structural screen, not a construction-ready wood design.
-It combines Karamba reference demands with physical board dimensions and the
+It combines Karamba reference demands with physical slab dimensions and the
 project's provisional material record.  The resulting compatibility matrix is
 the input to the later HiGHS assignment model.
 
@@ -72,9 +72,9 @@ def board_capacities(
     values_mpa: dict[str, float],
     effective_length_factor: float,
 ) -> dict[str, float]:
-    """Return preliminary strong-axis board capacities in kN and kN·m.
+    """Return preliminary strong-axis slab capacities in kN and kN·m.
 
-    The board's milled width is used as its in-plane depth and its thickness as
+    The slab's milled width is used as its in-plane depth and its thickness as
     the out-of-plane breadth. Compression uses the lesser of crushing capacity
     and Euler buckling about the board's weaker centroidal axis, assuming a
     pin-ended unbraced member (K = 1 by default).
@@ -167,7 +167,7 @@ def compatibility_for_board(
     effective_length_factor: float,
     tolerance: float = 1e-9,
 ) -> dict[str, Any]:
-    """Evaluate one physical board against one truss-member requirement."""
+    """Evaluate one physical slab against one truss-member requirement."""
     capacities = board_capacities(
         board,
         member_length_m=float(requirement["member_length_m"]),
@@ -253,7 +253,7 @@ def build_demand_types(requirements: list[dict[str, Any]]) -> list[dict[str, Any
 
 
 def build_stock_types(boards: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Group physically interchangeable inventory boards for type screening."""
+    """Group physically interchangeable inventory slabs for type screening."""
     groups: dict[tuple[float, float, float], list[dict[str, Any]]] = {}
     for board in boards:
         key = (
@@ -283,7 +283,7 @@ def build_compatibility_report(
     trim_allowance_m: float = DEFAULT_TRIM_ALLOWANCE_M,
     effective_length_factor: float = DEFAULT_EFFECTIVE_LENGTH_FACTOR,
 ) -> dict[str, Any]:
-    """Build a complete physical-board by structural-member compatibility matrix."""
+    """Build a complete physical-slab by structural-member compatibility matrix."""
     if trim_allowance_m < 0:
         raise ValueError("trim allowance must not be negative")
     if effective_length_factor <= 0:
@@ -340,7 +340,7 @@ def build_compatibility_report(
     ]
     boards = inventory.get("boards", [])
     if not boards:
-        raise ValueError("Inventory has no retained physical boards")
+        raise ValueError("Inventory has no retained physical slabs")
 
     demand_types = build_demand_types(requirements)
     stock_types = build_stock_types(boards)
@@ -394,6 +394,11 @@ def build_compatibility_report(
 
     return {
         "schema": "truss_board_compatibility_v3",
+        "terminology": {
+            "inventory_item": "slab",
+            "truss_member_piece": "lumber board",
+            "legacy_field_note": "The established boards/board_* and blank_* JSON keys are retained for backward compatibility; they respectively refer to slabs and lumber boards.",
+        },
         "status": "preliminary_screening_only",
         "topology": model.get("topology"),
         "source": {
@@ -404,8 +409,8 @@ def build_compatibility_report(
         "material_screening_values_MPa": values_mpa,
         "milling": inventory.get("milling", {}),
         "assumptions": {
-            "section_orientation": "milled board width is in-plane depth; board thickness is out-of-plane breadth",
-            "sizing_source": "Karamba Optimize Cross Section; optimized section dimensions are minimum blank dimensions before Wood Handbook screening.",
+            "section_orientation": "milled slab width is in-plane depth; slab thickness is out-of-plane breadth",
+            "sizing_source": "Karamba Optimize Cross Section; optimized section dimensions are minimum lumber-board dimensions before Wood Handbook screening.",
             "trim_allowance_m": trim_allowance_m,
             "compression_model": "minimum of parallel-to-grain crushing and Euler buckling about weaker axis",
             "effective_length_factor": effective_length_factor,
@@ -432,6 +437,7 @@ def build_compatibility_report(
         "summary": {
             "members": len(requirements),
             "demand_types": len(demand_types),
+            "physical_slabs": len(boards),
             "physical_boards": len(boards),
             "stock_types": len(stock_types),
             "candidate_pairs": len(assignments),
@@ -461,7 +467,7 @@ def load_successful_analysis(results_path: Path, topology: str) -> dict[str, Any
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build preliminary board-to-member compatibility data for one topology."
+        description="Build preliminary slab-to-member compatibility data for one topology."
     )
     parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR)
     parser.add_argument("--topology", required=True)
@@ -492,7 +498,7 @@ def main() -> None:
     summary = report["summary"]
     print(
         f"Wrote {output.resolve()} — {summary['feasible_pairs']}/"
-        f"{summary['candidate_pairs']} feasible board-member pairs; "
+        f"{summary['candidate_pairs']} feasible slab-member pairs; "
         f"{summary['members_with_at_least_one_candidate']}/"
         f"{summary['members']} members have at least one candidate."
     )

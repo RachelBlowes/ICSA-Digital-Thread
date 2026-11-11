@@ -1,4 +1,4 @@
-"""Render a tree-to-board inventory sheet in the TreeMatching graphic style.
+"""Render a tree-to-slab inventory sheet in the TreeMatching graphic style.
 
 Example:
     python visualize_tree_inventory.py
@@ -77,7 +77,7 @@ def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
 
 
 def draw_cross_section(axis: Any, log: dict[str, Any], boards: list[dict[str, Any]]) -> None:
-    """Draw selected rectangular board sections at the log's large end."""
+    """Draw selected rectangular slab sections at the log's large end."""
     radius = log["butt_diameter_cm"] / 200.0
     small_radius = log["tip_diameter_cm"] / 200.0
     color = log_color(log["id"])
@@ -102,7 +102,7 @@ def draw_cross_section(axis: Any, log: dict[str, Any], boards: list[dict[str, An
 
     axis.annotate("", xy=(-radius, 0), xytext=(radius, 0), arrowprops={"arrowstyle": "<->", "color": INK, "lw": 1})
     axis.text(0, radius + 0.075, f"{log['id']}  ·  Ø {log['butt_diameter_cm'] * 10:.0f} → {log['tip_diameter_cm'] * 10:.0f} mm", color=color, fontsize=10, ha="center", weight="bold")
-    axis.text(0, -radius - 0.11, f"{len(boards)} boards · selected rectangles at large end", color=MUTED, fontsize=8, ha="center")
+    axis.text(0, -radius - 0.11, f"{len(boards)} slabs · selected rectangles at large end", color=MUTED, fontsize=8, ha="center")
     axis.set_aspect("equal")
     axis.set_xlim(-radius * 1.25, radius * 1.25)
     axis.set_ylim(-radius * 1.4, radius * 1.4)
@@ -110,7 +110,7 @@ def draw_cross_section(axis: Any, log: dict[str, Any], boards: list[dict[str, An
 
 
 def draw_histogram(axis: Any, boards: list[dict[str, Any]], inventory: dict[str, Any]) -> None:
-    """Summarise physical board count by width and selected length."""
+    """Summarise physical slab count by width and selected length."""
     widths_mm = np.array([board["width_m"] * 1000.0 for board in boards])
     lengths_m = np.array([board["length_m"] for board in boards])
     width_bins = np.arange(0, max(200, np.ceil(widths_mm.max() / 25.0) * 25.0) + 25.0, 25.0)
@@ -123,18 +123,18 @@ def draw_histogram(axis: Any, boards: list[dict[str, Any]], inventory: dict[str,
             if count:
                 axis.text((x_edges[x_index] + x_edges[x_index + 1]) / 2, (y_edges[y_index] + y_edges[y_index + 1]) / 2, str(count), ha="center", va="center", fontsize=9, color="white" if count > counts.max() * 0.55 else INK)
     configure_axis(axis)
-    axis.set_xlabel("Rectangular board width [mm] / 25 mm bins", color=INK, fontsize=9)
-    axis.set_ylabel("Selected board length [m] / 0.5 m bins", color=INK, fontsize=9)
+    axis.set_xlabel("Rectangular slab width [mm] / 25 mm bins", color=INK, fontsize=9)
+    axis.set_ylabel("Selected slab length [m] / 0.5 m bins", color=INK, fontsize=9)
     axis.set_title("03   WIDTH × LENGTH INVENTORY", color=INK, fontsize=14, weight="bold", loc="left", pad=16)
     colorbar = axis.figure.colorbar(image, ax=axis, shrink=0.88, pad=0.02)
-    colorbar.set_label("board count", color=INK, fontsize=8)
+    colorbar.set_label("slab count", color=INK, fontsize=8)
     colorbar.ax.tick_params(labelsize=8, colors=MUTED)
 
 
 def draw_board_catalogue(axis: Any, boards: list[dict[str, Any]]) -> None:
-    """Draw every physical board as a small pseudo-3D line drawing."""
+    """Draw every physical slab as a small pseudo-3D line drawing."""
     axis.axis("off")
-    axis.set_title("04   PHYSICAL BOARD INVENTORY / LINE DRAWINGS", color=INK, fontsize=14, weight="bold", loc="left", pad=14)
+    axis.set_title("04   PHYSICAL SLAB INVENTORY / LINE DRAWINGS", color=INK, fontsize=14, weight="bold", loc="left", pad=14)
     ordered = sorted(boards, key=lambda board: (board["source_log_id"], -board["length_m"], board["id"]))
     columns = 2
     rows = int(np.ceil(len(ordered) / columns))
@@ -155,10 +155,10 @@ def draw_board_catalogue(axis: Any, boards: list[dict[str, Any]]) -> None:
 
 def render(inventory: dict[str, Any], output: Path) -> None:
     if not inventory.get("boards"):
-        raise ValueError("Inventory has no retained boards to render")
+        raise ValueError("Inventory has no retained slabs to render")
 
     figure = plt.figure(figsize=(18, 12), facecolor="white")
-    figure.text(0.045, 0.955, f"{inventory['source']['tree_species'].upper()}  /  TAPERED STEM TO BOARD CATALOGUE", fontsize=25, weight="bold", color=INK)
+    figure.text(0.045, 0.955, f"{inventory['source']['tree_species'].upper()}  /  TAPERED STEM TO SLAB CATALOGUE", fontsize=25, weight="bold", color=INK)
     milling = inventory["milling"]
     figure.text(0.045, 0.925, f"Sampled taper model  ·  {milling['log_length_m']:g} m maximum logs  ·  {milling['board_thickness_mm']:g} mm through-sawn thickness  ·  kerf = {milling['kerf_mm']:g} mm  ·  usable stem ends at crown base", fontsize=11, color=MUTED)
     figure.text(0.045, 0.875, "01   LOG THE STEM", fontsize=14, weight="bold", color=INK)
@@ -191,8 +191,8 @@ def render(inventory: dict[str, Any], output: Path) -> None:
     notes = [
         "READING THE STUDY",
         f"Sampled tree: DBH {dimensions['dbh_cm']:.1f} cm; total height {dimensions['total_height_m']:.2f} m; crown base {dimensions['crown_base_m']:.2f} m. Usable sawing stem: {inventory['usable_sawing_height_m']:.2f} m.",
-        f"{summary['boards']} physical boards from {summary['logs']} logs; retained rectangular-stock volume = {summary['board_volume_m3']:.3f} m³. Cross-sections show selected rectangles; dashed circles show each log's small end.",
-        "Stem width is exaggerated and small vertical gaps separate logs for readability. Every retained board is a constant-width, constant-thickness rectangle anchored at the large end of its source log.",
+        f"{summary['boards']} physical slabs from {summary['logs']} logs; retained rectangular-stock volume = {summary['board_volume_m3']:.3f} m³. Cross-sections show selected rectangles; dashed circles show each log's small end.",
+        "Stem width is exaggerated and small vertical gaps separate logs for readability. Every retained slab is a constant-width, constant-thickness rectangle anchored at the large end of its source log.",
         "Curved wane, end trimming, bark allowance, defects, and residual-piece recovery are outside this inventory model. Dimensions are suitable for the next assignment stage, not fabrication instructions.",
     ]
     figure.text(0.045, 0.145, notes[0], fontsize=11, color=INK, weight="bold")
@@ -205,7 +205,7 @@ def render(inventory: dict[str, Any], output: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Visualize a tree board inventory.")
+    parser = argparse.ArgumentParser(description="Visualize a tree slab inventory.")
     parser.add_argument("--input", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.json"))
     parser.add_argument("--output", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.png"))
     args = parser.parse_args()

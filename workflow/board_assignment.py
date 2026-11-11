@@ -1,8 +1,8 @@
-"""Solve a one-board-per-member assignment MILP with SciPy/HiGHS.
+"""Solve a one-slab-per-member assignment MILP with SciPy/HiGHS.
 
 This is deliberately the first, simple assignment model: one complete physical
-board is allocated to one structural member, and each board can be allocated
-once.  It does not yet cut multiple members from one board; that is the next
+slab is allocated to one structural member, and each slab can be allocated
+once.  It does not yet cut multiple members from one slab; that is the next
 TreeMatching-style cutting-pattern layer.
 
 Example:
@@ -34,7 +34,7 @@ def solve_assignment(
     *,
     time_limit_s: float = 60.0,
 ) -> dict[str, Any]:
-    """Assign unique feasible physical boards to all members using HiGHS."""
+    """Assign unique feasible physical slabs to all members using HiGHS."""
     requirements = compatibility["requirements"]
     boards = {board["board_id"]: board for board in compatibility["boards"]}
     feasible_pairs = [
@@ -60,7 +60,7 @@ def solve_assignment(
             "schema": "truss_board_assignment_v1",
             "topology": compatibility.get("topology"),
             "status": "infeasible_precheck",
-            "reason": "One or more members have no individually compatible physical board.",
+            "reason": "One or more members have no individually compatible physical slab.",
             "members_without_candidates": missing_members,
             "summary": {
                 "members": len(member_ids),
@@ -121,11 +121,11 @@ def solve_assignment(
     ]
     if len(selected_pairs) != len(member_ids):
         raise RuntimeError(
-            "HiGHS returned a candidate solution that does not assign one board to every member."
+            "HiGHS returned a candidate solution that does not assign one slab to every member."
         )
     selected_board_ids = [pair["board_id"] for pair in selected_pairs]
     if len(set(selected_board_ids)) != len(selected_board_ids):
-        raise RuntimeError("HiGHS reused a physical board despite the uniqueness constraint.")
+        raise RuntimeError("HiGHS reused a physical slab despite the uniqueness constraint.")
 
     assignments = []
     for pair in sorted(selected_pairs, key=lambda item: member_index[item["member_id"]]):
@@ -170,6 +170,11 @@ def solve_assignment(
 
     return {
         "schema": "truss_board_assignment_v1",
+        "terminology": {
+            "inventory_item": "slab",
+            "truss_member_piece": "lumber board",
+            "legacy_field_note": "The established board_* JSON keys identify physical slabs and are retained for backward compatibility.",
+        },
         "topology": compatibility.get("topology"),
         "status": status,
         "solver_message": result.message,
@@ -178,14 +183,16 @@ def solve_assignment(
             "value": float(result.fun),
         },
         "assumptions": {
-            "assignment_model": "one whole physical board per member; each physical board used at most once",
-            "next_stage": "allow multiple members to be cut from a board with TreeMatching-style cutting patterns",
+            "assignment_model": "one whole physical slab per member; each physical slab used at most once",
+            "next_stage": "allow multiple lumber boards to be cut from a slab with TreeMatching-style cutting patterns",
             "compatibility_report": compatibility.get("schema"),
         },
         "summary": {
             "members": len(member_ids),
+            "physical_slabs": len(board_ids),
             "physical_boards": len(board_ids),
             "feasible_candidate_pairs": len(feasible_pairs),
+            "assigned_slabs": len(assignments),
             "assigned_boards": len(assignments),
             "allocated_board_volume_m3": sum(
                 item["board_volume_m3"] for item in assignments
@@ -202,7 +209,7 @@ def solve_assignment(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Assign unique physical boards to truss members using SciPy/HiGHS."
+        description="Assign unique physical slabs to truss members using SciPy/HiGHS."
     )
     parser.add_argument("--topology", required=True)
     parser.add_argument(

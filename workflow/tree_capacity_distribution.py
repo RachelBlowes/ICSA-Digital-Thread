@@ -5,7 +5,7 @@ Example::
     python -m workflow.tree_capacity_distribution --samples 25
 
 Initial Karamba section sizing is run once per species and reused for every
-tree realization. Every realization still receives its own board inventory,
+tree realization. Every realization still receives its own slab inventory,
 cutting optimization, and selected-section equivalence audit.
 """
 

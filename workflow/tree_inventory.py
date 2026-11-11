@@ -1,6 +1,6 @@
-"""Convert one generated taper-model tree into a metric board inventory.
+"""Convert one generated taper-model tree into a metric slab inventory.
 
-Boards are derived directly from the metric Larsen simple-taper stem generated
+Slabs are derived directly from the metric Larsen simple-taper stem generated
 by ``tree_taper.py``.  Only the stem from the ground to the sampled crown-base
 height is sawn.  This deliberately avoids replacing a curved taper profile with
 the linear-frustum approximation used in the earlier TreeMatching prototype.
@@ -89,11 +89,11 @@ def profile_sawn_boards(
     kerf_m: float,
     stations: int = 100,
 ) -> list[dict[str, float | int | bool | str]]:
-    """Create parallel-sawn rectangular boards from the actual stem profile.
+    """Create parallel-sawn rectangular slabs from the actual stem profile.
 
-    The saw pattern is centred on the pith.  A board's width is the narrowest
+    The saw pattern is centred on the pith.  A slab's width is the narrowest
     full-thickness chord over all sampled stations in its log, so each output
-    is a conservative, full-log-length rectangular board with no side wane.
+    is a conservative, full-log-length rectangular slab with no side wane.
     """
     if not start_height_m < end_height_m:
         raise ValueError("log end must be above its start")
@@ -155,7 +155,7 @@ def make_tree_board_inventory(
     material: dict[str, Any] | None = None,
     material_source: str = "wood_handbook",
 ) -> dict[str, Any]:
-    """Saw the below-crown stem into physical boards in metric units."""
+    """Saw the below-crown stem into physical slabs in metric units."""
     if min(log_length_m, kerf_mm, thickness_mm) <= 0:
         raise ValueError("log length, kerf, and thickness must be positive")
 
@@ -197,6 +197,7 @@ def make_tree_board_inventory(
             "length_m": length_m,
             "butt_diameter_cm": butt_diameter_cm,
             "tip_diameter_cm": tip_diameter_cm,
+            "slab_count": len(raw_boards),
             "board_count": len(raw_boards),
             "profile_station_count": 100,
             "minimum_profile_diameter_cm": min(
@@ -237,6 +238,11 @@ def make_tree_board_inventory(
 
     return {
         "model_type": "plain_sawn_metric_tree_board_inventory",
+        "terminology": {
+            "inventory_item": "slab",
+            "truss_member_piece": "lumber board",
+            "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility.",
+        },
         "source": {
             "tree_model": "outputs/trees/generated_trees.json",
             "tree_species": species_name,
@@ -253,9 +259,10 @@ def make_tree_board_inventory(
         "milling": {
             "log_length_m": log_length_m,
             "kerf_mm": kerf_mm,
+            "slab_thickness_mm": thickness_mm,
             "board_thickness_mm": thickness_mm,
             "usable_stem_limit": "ground to crown-base height",
-            "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance",
+            "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance",
         },
         "tree": tree,
         "material": material,
@@ -264,7 +271,9 @@ def make_tree_board_inventory(
         "boards": boards,
         "summary": {
             "logs": len(logs),
+            "slabs": len(boards),
             "boards": len(boards),
+            "slab_volume_m3": sum(board["volume_m3"] for board in boards),
             "board_volume_m3": sum(board["volume_m3"] for board in boards),
         },
     }
@@ -272,7 +281,7 @@ def make_tree_board_inventory(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Convert a generated taper tree into a metric board inventory."
+        description="Convert a generated taper tree into a metric slab inventory."
     )
     parser.add_argument("--tree-file", type=Path, default=Path("outputs/trees/generated_trees.json"))
     parser.add_argument("--species", default="White pine")
@@ -306,7 +315,7 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
     print(
-        f"Wrote {inventory['summary']['boards']} boards from "
+        f"Wrote {inventory['summary']['boards']} slabs from "
         f"{inventory['summary']['logs']} logs to {args.output.resolve()}"
     )
 

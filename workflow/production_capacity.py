@@ -1,4 +1,4 @@
-"""Estimate repeated-truss capacity from a finite board inventory.
+"""Estimate repeated-truss capacity from a finite slab inventory.
 
 The active solver follows TreeFrameMatching: LP dual prices drive a guillotine
 dynamic-programming pricer, then a restricted integer master is solved at
@@ -248,9 +248,9 @@ def generate_pattern_pool(
             for board in compatibility["boards"]
         }
 
-    # TreeMatching-style stock groups: physically interchangeable boards share
+    # TreeMatching-style stock groups: physically interchangeable slabs share
     # one pattern pool and one integer availability constraint.  Keeping one
-    # column per physical board creates an unnecessarily huge MILP.
+    # column per physical slab creates an unnecessarily huge MILP.
     stock_groups: dict[tuple[Any, ...], dict[str, Any]] = {}
     for board in compatibility["boards"]:
         eligible_types = [
@@ -260,7 +260,7 @@ def generate_pattern_pool(
                 feasible_type_ids_by_board[board["board_id"]]
             )
         ]
-        # A selected pattern cannot contain more of a blank type than the
+        # A selected pattern cannot contain more of a lumber-board type than the
         # total demand at the global area upper bound. This is a safe exact
         # pruning bound because the master MILP enforces equality, not surplus.
         limits = [
@@ -486,7 +486,7 @@ def solve_maximum_truss_count(
     if missing:
         return {
             "status": "infeasible_precheck",
-            "solver_message": "At least one blank type has no cutting pattern.",
+            "solver_message": "At least one lumber-board type has no cutting pattern.",
             "truss_count": 0,
             "blank_types_without_pattern": missing,
             "maximum_proven": True,
@@ -587,7 +587,7 @@ def evaluate_production_capacity(
     """Find capacity with TreeFrame-style delayed column generation.
 
     Zero kerf follows TreeFrameMatching exactly.  For the workflow's usual
-    non-zero kerf, the pricer pads both blank dimensions by the kerf so every
+    non-zero kerf, the pricer pads both lumber-board dimensions by the kerf so every
     reported layout is physically safe; that conservative adaptation is a
     lower bound for the true kerf-aware capacity.
     """
@@ -622,6 +622,11 @@ def evaluate_production_capacity(
     global_maximum_proven = bool(result["maximum_proven"] and kerf_m <= 1e-12 and search_limit >= area_upper_bound)
     return {
         "schema": "truss_production_capacity_v5",
+        "terminology": {
+            "inventory_item": "slab",
+            "truss_member_piece": "lumber board",
+            "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs.",
+        },
         "topology": compatibility.get("topology"),
         "status": "completed" if best is not None else "no_feasible_truss_found",
         "capacity_type": (
@@ -631,18 +636,21 @@ def evaluate_production_capacity(
         ),
         "assumptions": {
             "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
-            "member_multiplicity": "patterns allow repeated copies of every blank type",
+            "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
             "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
             "cut_kerf_m": kerf_m,
-            "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both blank dimensions",
-            "scope": "Finite inventory, listed blank types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal.",
+            "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+            "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal.",
         },
         "pattern_enumeration_complete_for_guillotine_pool": False,
         "blank_types": blank_types,
         "summary": {
+            "physical_slabs": len(compatibility["boards"]),
             "physical_boards": len(compatibility["boards"]),
             "stock_groups": len(stock_groups),
+            "lumber_board_types_per_truss": len(blank_types),
             "blank_types_per_truss": len(blank_types),
+            "lumber_boards_per_truss": sum(item["quantity_per_truss"] for item in blank_types),
             "member_blanks_per_truss": sum(item["quantity_per_truss"] for item in blank_types),
             "generated_patterns": sum(run.get("generated_columns", 0) for run in result["runs"]),
             "total_board_area_m2": total_board_area,

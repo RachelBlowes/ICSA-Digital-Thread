@@ -1,15 +1,20 @@
 {
   "schema": "truss_production_capacity_v5",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs."
+  },
   "topology": "howe",
   "status": "completed",
   "capacity_type": "feasible_lower_bound_under_column_generation_model",
   "assumptions": {
     "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
-    "member_multiplicity": "patterns allow repeated copies of every blank type",
+    "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
     "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
     "cut_kerf_m": 0.003175,
-    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both blank dimensions",
-    "scope": "Finite inventory, listed blank types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
+    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+    "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
   },
   "pattern_enumeration_complete_for_guillotine_pool": false,
   "blank_types": [
@@ -94,9 +99,12 @@
     }
   ],
   "summary": {
+    "physical_slabs": 20,
     "physical_boards": 20,
     "stock_groups": 11,
+    "lumber_board_types_per_truss": 5,
     "blank_types_per_truss": 5,
+    "lumber_boards_per_truss": 13,
     "member_blanks_per_truss": 13,
     "generated_patterns": 416,
     "total_board_area_m2": 25.528667997358237,
@@ -107,7 +115,7 @@
     "maximum_within_search_bound_proven": true,
     "capacity_search_lower_bound_trusses": 19,
     "capacity_search_upper_bound_trusses": 19,
-    "production_capacity_seconds": 3.4165080999955535
+    "production_capacity_seconds": 3.365497199818492
   },
   "runs": [
     {
@@ -191,8 +199,8 @@
           "min_reduced_cost": 1.1102230246251565e-16
         }
       ],
-      "lp_solve_seconds": 0.01577719859778881,
-      "pricing_seconds": 0.6923159002326429,
+      "lp_solve_seconds": 0.014464600943028927,
+      "pricing_seconds": 0.670724299736321,
       "lp_certified": true,
       "infeasibility_certified": false,
       "has_incumbent": true,
@@ -1546,13 +1554,13 @@
           ]
         }
       ],
-      "integer_solve_seconds": 0.011344399768859148,
+      "integer_solve_seconds": 0.009463700000196695,
       "status": "optimal",
       "boards_used": 7,
       "integer_lower_bound": 6,
       "integer_optimal": false,
       "message": "Feasible restricted-master plan; global integer optimality unresolved",
-      "solve_seconds": 0.7240110002458096,
+      "solve_seconds": 0.6988805001601577,
       "truss_count": 14
     },
     {
@@ -1629,15 +1637,15 @@
           "min_reduced_cost": -1.7763568394002505e-15
         }
       ],
-      "lp_solve_seconds": 0.012962499633431435,
-      "pricing_seconds": 0.620824200566858,
+      "lp_solve_seconds": 0.01283320039510727,
+      "pricing_seconds": 0.6322022997774184,
       "lp_certified": false,
       "infeasibility_certified": true,
       "has_incumbent": false,
       "selected_patterns": [],
       "status": "infeasible",
       "message": "Full pricing LP infeasible",
-      "solve_seconds": 0.6377644999884069,
+      "solve_seconds": 0.6488918997347355,
       "truss_count": 21
     },
     {
@@ -1721,8 +1729,8 @@
           "min_reduced_cost": -1.1102230246251565e-16
         }
       ],
-      "lp_solve_seconds": 0.014954600483179092,
-      "pricing_seconds": 0.675970999058336,
+      "lp_solve_seconds": 0.014171900227665901,
+      "pricing_seconds": 0.6746166991069913,
       "lp_certified": true,
       "infeasibility_certified": false,
       "has_incumbent": true,
@@ -3366,13 +3374,13 @@
           ]
         }
       ],
-      "integer_solve_seconds": 0.010364300105720758,
+      "integer_solve_seconds": 0.009606699924916029,
       "status": "optimal",
       "boards_used": 9,
       "integer_lower_bound": 8,
       "integer_optimal": false,
       "message": "Feasible restricted-master plan; global integer optimality unresolved",
-      "solve_seconds": 0.7055762000381947,
+      "solve_seconds": 0.7031936002895236,
       "truss_count": 17
     },
     {
@@ -3456,8 +3464,8 @@
           "min_reduced_cost": -9.992007221626409e-16
         }
       ],
-      "lp_solve_seconds": 0.015713099855929613,
-      "pricing_seconds": 0.6784765999764204,
+      "lp_solve_seconds": 0.015004700049757957,
+      "pricing_seconds": 0.6629722998477519,
       "lp_certified": true,
       "infeasibility_certified": false,
       "has_incumbent": true,
@@ -5295,13 +5303,13 @@
           ]
         }
       ],
-      "integer_solve_seconds": 0.004329700022935867,
+      "integer_solve_seconds": 0.004347300156950951,
       "status": "optimal",
       "boards_used": 10,
       "integer_lower_bound": 9,
       "integer_optimal": false,
       "message": "Feasible restricted-master plan; global integer optimality unresolved",
-      "solve_seconds": 0.7030148999765515,
+      "solve_seconds": 0.6865186002105474,
       "truss_count": 19
     },
     {
@@ -5378,15 +5386,15 @@
           "min_reduced_cost": -2.1316282072803006e-14
         }
       ],
-      "lp_solve_seconds": 0.01523719821125269,
-      "pricing_seconds": 0.6257838001474738,
+      "lp_solve_seconds": 0.014424100518226624,
+      "pricing_seconds": 0.6087178005836904,
       "lp_certified": false,
       "infeasibility_certified": true,
       "has_incumbent": false,
       "selected_patterns": [],
       "status": "infeasible",
       "message": "Full pricing LP infeasible",
-      "solve_seconds": 0.6448797001503408,
+      "solve_seconds": 0.6268795998767018,
       "truss_count": 20
     }
   ],
@@ -5471,8 +5479,8 @@
         "min_reduced_cost": -9.992007221626409e-16
       }
     ],
-    "lp_solve_seconds": 0.015713099855929613,
-    "pricing_seconds": 0.6784765999764204,
+    "lp_solve_seconds": 0.015004700049757957,
+    "pricing_seconds": 0.6629722998477519,
     "lp_certified": true,
     "infeasibility_certified": false,
     "has_incumbent": true,
@@ -7310,13 +7318,13 @@
         ]
       }
     ],
-    "integer_solve_seconds": 0.004329700022935867,
+    "integer_solve_seconds": 0.004347300156950951,
     "status": "optimal",
     "boards_used": 10,
     "integer_lower_bound": 9,
     "integer_optimal": false,
     "message": "Feasible restricted-master plan; global integer optimality unresolved",
-    "solve_seconds": 0.7030148999765515,
+    "solve_seconds": 0.6865186002105474,
     "truss_count": 19
   },
   "source": {

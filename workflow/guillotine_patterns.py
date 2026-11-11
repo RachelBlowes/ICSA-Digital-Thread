@@ -72,7 +72,7 @@ def exact_tree_matching_guillotine_patterns(
 
     # This produces precisely the same count-vector set as TreeMatching's
     # Cartesian product followed by its area filter, but avoids materializing
-    # obviously over-area vectors for a tapered-board inventory.
+    # obviously over-area vectors for a tapered-slab inventory.
     count_vectors: list[tuple[int, ...]] = []
     current = [0] * len(items)
 
@@ -273,7 +273,7 @@ def guillotine_patterns(
 
     ``items`` must provide ``type_id``, ``length_m`` and ``depth_m``.  Kerf is
     reserved conservatively by extending each blank in both packing directions;
-    its displayed rectangle remains the physical member blank.
+    its displayed rectangle remains the physical lumber board.
     """
     if len(items) != len(limits):
         raise ValueError("items and limits must have equal length")
@@ -414,9 +414,9 @@ def unrestricted_pattern(
 ) -> tuple[list[dict[str, Any]] | None, int, float]:
     """Test one count vector with a continuous, non-guillotine packing MILP.
 
-    Blanks retain grain direction: they may translate but not rotate. Kerf is
+    Lumber boards retain grain direction: they may translate but not rotate. Kerf is
     conservatively represented by padded rectangles; returned rectangles retain
-    the physical blank dimensions. Solver status 0 is feasible/optimal, 2 is
+    the physical lumber-board dimensions. Solver status 0 is feasible/optimal, 2 is
     infeasible, and 1 means the time limit expired without a layout.
     """
     pieces = [

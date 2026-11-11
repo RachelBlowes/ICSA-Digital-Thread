@@ -43,6 +43,9 @@ OUTPUT_DIR = Path("outputs/models/current")
 VISUALIZATION_PATH = Path("outputs/visualizations/topology_comparison.svg")
 DEMAND_VISUALIZATION_PATH = Path("outputs/visualizations/topology_demand.svg")
 PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity_summary.png")
+PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
+    "outputs/visualizations/production_capacity_selected_topology.png"
+)
 TREE_SPECIES = "Red maple"
 MATERIAL_SOURCE = "wood_handbook"
 TREE_SEED = 78
@@ -130,7 +133,7 @@ def analyze_models(models: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any
     """Size every model through the local Rhino.Compute/Karamba evaluator.
 
     This initial Karamba pass selects displacement-controlled member sections
-    before the board-compatibility and cutting stages. The later selected-stock
+    before the slab-compatibility and cutting stages. The later selected-stock
     validation still uses the ordinary evaluator with actual assigned sections.
     """
     # Imported here so JSON generation and SVG visualization still work on a
@@ -213,7 +216,7 @@ def write_compatibility_reports(
     trim_allowance_m: float,
     effective_length_factor: float,
 ) -> list[str]:
-    """Write preliminary physical-board compatibility reports per topology."""
+    """Write preliminary physical-slab compatibility reports per topology."""
     from workflow.member_compatibility import build_compatibility_report
 
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
@@ -251,7 +254,7 @@ def write_compatibility_reports(
                 f"{report['summary']['members_with_at_least_one_candidate']}/"
                 f"{report['summary']['members']} members have a candidate "
                 f"({report['summary'].get('demand_types', report['summary']['members'])} "
-                f"demand types x {report['summary'].get('stock_types', report['summary']['physical_boards'])} "
+                f"demand types x {report['summary'].get('stock_types', report['summary'].get('physical_slabs', report['summary']['physical_boards']))} "
                 f"stock types)"
             )
         except Exception as exc:
@@ -269,7 +272,7 @@ def write_assignment_reports(
     compatibility_dir: Path,
     output_dir: Path,
 ) -> None:
-    """Solve the one-board-per-member MILP for every compatibility report."""
+    """Solve the one-slab-per-member diagnostic MILP for every compatibility report."""
     from workflow.board_assignment import solve_assignment
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -480,7 +483,7 @@ def generate_tree_inventory(
     board_thickness_mm: float,
     material_source: str = "wood_handbook",
 ) -> Path:
-    """Sample the selected tree, write its board inventory, and render a sheet."""
+    """Sample the selected tree, write its slab inventory, and render a sheet."""
     trees = comparison_tree_geometries(seed=seed, stations=stations)
     tree_output.parent.mkdir(parents=True, exist_ok=True)
     tree_output.write_text(json.dumps(trees, indent=2), encoding="utf-8")
@@ -512,7 +515,7 @@ def generate_tree_inventory(
     print(f"Updated tree visualization: {tree_visualization_output.resolve()}")
     print(
         f"Saved inventory: {inventory_output.resolve()} "
-        f"({inventory['summary']['boards']} boards from "
+        f"({inventory['summary']['boards']} slabs from "
         f"{inventory['summary']['logs']} logs)"
     )
     print(f"Updated inventory visualization: {inventory_visualization_output.resolve()}")
@@ -573,13 +576,13 @@ def main() -> None:
         "--compatibility-output-dir",
         type=Path,
         default=None,
-        help="Directory for preliminary board-to-member compatibility reports",
+        help="Directory for preliminary slab-to-member compatibility reports",
     )
     parser.add_argument(
         "--trim-allowance-m",
         type=float,
         default=0.05,
-        help="Extra physical board length required beyond a member length",
+        help="Extra physical slab length required beyond a member length",
     )
     parser.add_argument(
         "--effective-length-factor",
@@ -591,7 +594,7 @@ def main() -> None:
         "--assignment-output-dir",
         type=Path,
         default=None,
-        help="Directory for one-board-per-member HiGHS assignment results",
+        help="Directory for one-slab-per-member HiGHS assignment results",
     )
     parser.add_argument(
         "--cutting-output-dir",
@@ -618,7 +621,13 @@ def main() -> None:
         "--production-visualization-output",
         type=Path,
         default=PRODUCTION_VISUALIZATION_PATH,
-        help="PNG dashboard combining logs, cutting plans, and topology capacity",
+        help="PNG summary comparing topology capacity, schedules, timing, and validation",
+    )
+    parser.add_argument(
+        "--production-selected-topology-visualization-output",
+        type=Path,
+        default=PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH,
+        help="PNG inventory and log-slicing sheet for the highest-capacity topology",
     )
     parser.add_argument(
         "--maximum-trusses",
@@ -639,7 +648,7 @@ def main() -> None:
         "--tree-species",
         choices=sorted(SPECIES),
         default=TREE_SPECIES,
-        help="Species from which to generate the sampled board inventory",
+        help="Species from which to generate the sampled slab inventory",
     )
     parser.add_argument(
         "--tree-seed",
@@ -669,13 +678,13 @@ def main() -> None:
         "--inventory-output",
         type=Path,
         default=None,
-        help="Board-inventory JSON output (default derives from --tree-species)",
+        help="Slab-inventory JSON output (default derives from --tree-species)",
     )
     parser.add_argument(
         "--inventory-visualization-output",
         type=Path,
         default=None,
-        help="Board-inventory PNG output (default derives from --tree-species)",
+        help="Slab-inventory PNG output (default derives from --tree-species)",
     )
     parser.add_argument(
         "--log-length",
@@ -690,10 +699,12 @@ def main() -> None:
         help="Saw kerf in millimetres",
     )
     parser.add_argument(
+        "--slab-thickness-mm",
         "--board-thickness-mm",
         type=float,
+        dest="board_thickness_mm",
         default=BOARD_THICKNESS_MM,
-        help="Rough board thickness in millimetres",
+        help="Rough slab thickness in millimetres (--board-thickness-mm retained as a legacy alias)",
     )
     parser.add_argument(
         "--material-source",
@@ -709,7 +720,7 @@ def main() -> None:
     parser.add_argument(
         "--verify-selected-stock",
         action="store_true",
-        help="Run the optional second Karamba audit using the actual selected blank sections",
+        help="Run the optional second Karamba audit using the actual selected lumber-board sections",
     )
     args = parser.parse_args()
 
@@ -837,10 +848,15 @@ def main() -> None:
         models,
         args.production_visualization_output,
         selected_stock_validation_reports,
+        args.production_selected_topology_visualization_output,
     )
     print(
         "Updated production-capacity visualization: "
         f"{args.production_visualization_output.resolve()}"
+    )
+    print(
+        "Updated selected-topology production visualization: "
+        f"{args.production_selected_topology_visualization_output.resolve()}"
     )
 
     if completed:

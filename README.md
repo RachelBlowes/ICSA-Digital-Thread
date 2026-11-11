@@ -28,13 +28,13 @@ python -m workflow.treematching_benchmark
 ## Production-capacity optimization
 
 For every generated topology, the workflow first groups repeated structural
-demand cases, then consolidates cases that require identical physical cutting
-blanks. Interchangeable inventory boards are solved using the
+demand cases, then consolidates cases that require identical lumber-board
+requirements. Interchangeable inventory slabs are solved using the
 TreeFrameMatching delayed-column-generation approach: a binary search fixes a
 candidate truss count, Phase-I/Phase-II LP solves price guillotine patterns on
 demand, and a HiGHS integer master selects the generated columns. This avoids
 storing an exhaustive pattern pool. The supplied TreeFrame formulation is
-zero-kerf; the workflow conservatively pads both blank dimensions when a saw
+zero-kerf; the workflow conservatively pads both lumber-board dimensions when a saw
 kerf is configured, so such results are feasible lower bounds. With zero kerf,
 the report identifies the cases whose binary-search interval certifies the
 maximum; the LP/integer bounds separately identify whether its secondary
@@ -68,7 +68,7 @@ This creates independent taper-tree realizations per species and saves
 `outputs/visualizations/tree_topology_capacity_violin.png`. Initial
 displacement-controlled section sizing is reused once per species; inventory,
 cutting capacity, and selected-section equivalence audit are still rerun for
-every sample. The audit verifies that each selected blank meets or exceeds the
+every sample. The audit verifies that each selected lumber board meets or exceeds the
 optimized Karamba section from the initial sizing run; use
 `--verify-selected-stock` with `main.py` for an optional second Karamba audit.
 Failed selected-stock checks are included as a zero in each violin

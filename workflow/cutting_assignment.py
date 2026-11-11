@@ -1,8 +1,8 @@
-"""Assign cut member blanks to finite boards with a restricted cutting-stock MILP.
+"""Assign lumber boards to finite slabs with a restricted cutting-stock MILP.
 
-Each member is represented by a rectangular blank: its grain-direction length
+Each member is represented by a rectangular lumber board: its grain-direction length
 plus trim allowance and its minimum in-plane depth required by the preliminary
-axial, bending, shear, and Euler-buckling screen.  For each physical board,
+axial, bending, shear, and Euler-buckling screen.  For each physical slab,
 valid shelf/guillotine layouts are generated, then SciPy/HiGHS selects at most
 one layout per board while covering every truss member exactly once.
 
@@ -36,7 +36,7 @@ def minimum_cut_depth_m(
     thickness_m: float,
     effective_length_factor: float,
 ) -> dict[str, float]:
-    """Calculate the minimum in-plane rectangular depth for one member blank.
+    """Calculate the minimum in-plane rectangular depth for one lumber board.
 
     The fixed board thickness is its out-of-plane breadth.  The returned depth
     satisfies the same preliminary checks used in ``member_compatibility``.
@@ -82,7 +82,7 @@ def minimum_cut_depth_m(
 
 
 def make_member_blanks(compatibility: dict[str, Any]) -> list[dict[str, Any]]:
-    """Convert structural requirements to fixed-size cutting blanks."""
+    """Convert structural requirements to fixed-size lumber boards."""
     screening_values = compatibility.get("material_screening_values_MPa")
     if screening_values is None:
         screening_values = compatibility["material_design_values_MPa"]
@@ -136,7 +136,7 @@ def shelf_pack(
     """Pack fixed-orientation pieces in valid depth-first shelf rows.
 
     The resulting layout is guillotine-compatible: first rip horizontal shelves
-    from the board, then crosscut the member blanks within each shelf.  It is a
+    from the slab, then crosscut the lumber boards within each shelf.  It is a
     sufficient feasibility test, not a complete unrestricted-packing test.
     """
     board_length = float(board["length_m"])
@@ -190,7 +190,7 @@ def generate_patterns_for_board(
     kerf_m: float,
     max_patterns: int,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Enumerate valid shelf patterns for one board from member-blank subsets."""
+    """Enumerate valid shelf patterns for one slab from lumber-board subsets."""
     eligible = [
         blank
         for blank in blanks
@@ -273,7 +273,7 @@ def solve_cutting_assignment(
             "schema": "truss_cutting_assignment_v1",
             "topology": compatibility.get("topology"),
             "status": "infeasible_precheck",
-            "reason": "At least one member blank fits no physical board.",
+            "reason": "At least one lumber board fits no physical slab.",
             "members_without_candidate_blank": missing_members,
             "pattern_pool_complete": pattern_pool_complete,
             "blanks": blanks,
@@ -295,7 +295,7 @@ def solve_cutting_assignment(
             constraints[member_index[member_id], index] = 1.0
         constraints[len(member_ids) + board_index[pattern["board_id"]], index] = 1.0
         # Exact member coverage makes total blank area constant. Thus this
-        # equivalent objective minimizes the area of physical boards opened.
+        # equivalent objective minimizes the area of physical slabs opened.
         board = next(item for item in boards if item["board_id"] == pattern["board_id"])
         objective[index] = float(board["length_m"]) * float(board["width_m"])
 

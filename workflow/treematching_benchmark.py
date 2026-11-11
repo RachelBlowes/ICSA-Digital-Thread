@@ -1,7 +1,7 @@
 """Reproduce the TreeMatching R01 American-beech cutting-stock case.
 
 This is deliberately a packing benchmark, not a second structural analysis. It
-uses TreeMatching's already sized R01 member blanks and the exact idealised
+uses TreeMatching's already sized R01 lumber boards and the exact idealised
 stock assumptions so the result isolates whether this workflow's production
 optimizer agrees with TreeMatching's published 44-frame result.
 """
@@ -100,7 +100,7 @@ def run(*, output: Path) -> dict[str, Any]:
     compatibility = make_r01_compatibility()
     report = evaluate_production_capacity(
         compatibility,
-        # The R01 case only has three blank types, so exhaustive
+        # The R01 case only has three lumber-board types, so exhaustive
         # TreeMatching-style guillotine enumeration is small.
         maximum_trusses=61,
     )

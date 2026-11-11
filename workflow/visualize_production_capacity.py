@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import Polygon, Rectangle
+from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
 
 
 # Paul Tol, Muted qualitative palette. Neutrals are intentionally restrained
-# so the blank-type colours remain legible in dense cutting layouts.
+# so the lumber-board-type colours remain legible in dense cutting layouts.
 INK = "#332288"       # indigo
 TEAL = "#44AA99"      # teal
 RUST = "#CC6677"      # rose
@@ -79,7 +79,7 @@ def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
 
 
 def draw_milled_inventory(axis: Any, inventory: dict[str, Any]) -> None:
-    """Draw every physical inventory board to a shared geometric scale."""
+    """Draw every physical inventory slab to a shared geometric scale."""
     boards = inventory["boards"]
     max_length = max(board["length_m"] for board in boards)
     y = 0.0
@@ -105,7 +105,7 @@ def draw_milled_inventory(axis: Any, inventory: dict[str, Any]) -> None:
     axis.grid(axis="x", color=PALE, linewidth=0.6)
     for spine in axis.spines.values():
         spine.set_visible(False)
-    axis.set_title("02  MILLED PHYSICAL INVENTORY", loc="left", fontsize=10, color=INK, fontweight="bold", pad=10)
+    axis.set_title("02  MILLED SLAB INVENTORY", loc="left", fontsize=10, color=INK, fontweight="bold", pad=10)
 
 
 def draw_cutting_plan(axis: Any, inventory: dict[str, Any], reports: dict[str, dict[str, Any]]) -> None:
@@ -174,8 +174,10 @@ def draw_topology_capacity(
     model: dict[str, Any],
     report: dict[str, Any],
     validation: dict[str, Any] | None = None,
+    *,
+    compact: bool = False,
 ) -> None:
-    """Draw topology geometry with member blank-section assignments."""
+    """Draw topology geometry with member lumber-board-section assignments."""
     nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
     members = model["members"]
     blank_types = report.get("blank_types", [])
@@ -236,6 +238,18 @@ def draw_topology_capacity(
     )
     name = model["topology"].replace("_", " ").title()
     accent = TEAL if capacity > 0 else RUST
+    if compact:
+        axis.text(
+            0.02, 1.02,
+            f"{name}  |  {capacity} truss{'es' if capacity != 1 else ''}",
+            transform=axis.transAxes, color=INK, fontsize=9, fontweight="bold",
+            va="bottom",
+        )
+        # The dedicated schedule directly below this axis carries the member
+        # information; keeping this geometry panel annotation-free prevents
+        # text from obscuring short bottom-chord members.
+        return
+
     axis.text(0.02, 1.05, name, transform=axis.transAxes, color=INK, fontsize=10, fontweight="bold", va="bottom")
     axis.text(0.02, -0.14, f"capacity: {capacity} truss{'es' if capacity != 1 else ''}", transform=axis.transAxes, color=accent, fontsize=12, fontweight="bold")
     proof_label = (
@@ -245,9 +259,10 @@ def draw_topology_capacity(
     )
     if status != "completed":
         proof_label = status.replace("_", " ")
-    axis.text(0.02, -0.30, proof_label, transform=axis.transAxes, color=MUTED, fontsize=7.5)
+    metadata_y = -0.30
+    axis.text(.02, metadata_y, proof_label, transform=axis.transAxes, color=MUTED, fontsize=7.5, va="bottom")
     timing = "time: not recorded" if elapsed_seconds is None else f"time: {float(elapsed_seconds):.1f} s"
-    axis.text(0.02, -0.42, timing, transform=axis.transAxes, color=MUTED, fontsize=7.5)
+    axis.text(.02, metadata_y - .12, timing, transform=axis.transAxes, color=MUTED, fontsize=7.5, va="bottom")
     validation = validation or {}
     validation_status = validation.get("status")
     if validation_status == "failed":
@@ -257,7 +272,7 @@ def draw_topology_capacity(
         if validation.get("summary", {}).get("members_passing") != validation.get("summary", {}).get("members"):
             failed_checks.append("member capacity")
         axis.text(
-            0.02,
+            .02,
             -0.56,
             "STRUCTURALLY INFEASIBLE\nselected-stock validation: " + ", ".join(failed_checks or ["failed"]),
             transform=axis.transAxes,
@@ -275,9 +290,34 @@ def draw_topology_capacity(
             if method == "selected_stock_karamba_audit"
             else "selected-stock validation: passed"
         )
-        axis.text(0.02, -0.56, label, transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
+        axis.text(.02, -0.56, label, transform=axis.transAxes, color=TEAL, fontsize=7.2, fontweight="bold")
     elif validation_status == "error":
-        axis.text(0.02, -0.56, "selected-stock validation: analysis error", transform=axis.transAxes, color=RUST, fontsize=7.2, fontweight="bold")
+        axis.text(.02, -0.56, "selected-stock validation: analysis error", transform=axis.transAxes, color=RUST, fontsize=7.2, fontweight="bold")
+
+
+def draw_compact_lumber_schedule(axis: Any, report: dict[str, Any]) -> None:
+    """Show every required lumber-board type for one alternative topology."""
+    axis.axis("off")
+    blanks = report.get("blank_types", [])
+    axis.text(0, .98, "Required lumber boards / one truss", color=INK, fontsize=6.7, fontweight="bold", va="top")
+    if not blanks:
+        axis.text(0, .60, "No production-capacity report available.", color=RUST, fontsize=6.2, va="center")
+        return
+
+    rows = (len(blanks) + 1) // 2
+    for index, blank in enumerate(blanks):
+        column, row = divmod(index, rows)
+        x = .02 + .50 * column
+        y = .82 - row * (.72 / max(rows, 1))
+        depth_mm = float(blank["depth_m"]) * 1000
+        thickness_mm = float(blank["thickness_m"]) * 1000
+        axis.add_patch(Rectangle((x, y - .034), .018, .018, transform=axis.transAxes, facecolor=TYPE_COLORS[index % len(TYPE_COLORS)], edgecolor="none"))
+        axis.text(
+            x + .026, y,
+            f"{blank['type_id']}  {blank['quantity_per_truss']} × {blank['length_m']:.2f} m × {depth_mm:.0f} × {thickness_mm:.0f} mm",
+            transform=axis.transAxes, color=INK, fontsize=4.55, va="top",
+        )
+    axis.text(0, .02, "Type colours are local to this topology.", color=MUTED, fontsize=5.2, va="bottom")
 
 
 def selected_report(reports: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
@@ -317,7 +357,7 @@ def draw_primary_truss(axis: Any, model: dict[str, Any], report: dict[str, Any])
 
 
 def draw_blank_schedule(axis: Any, report: dict[str, Any]) -> None:
-    """List the cut blank catalogue required for one leading truss."""
+    """List the lumber-board catalogue required for one leading truss."""
     blanks = report.get("blank_types", [])
     axis.axis("off")
     axis.set_title("Required lumber boards / one truss", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
@@ -337,30 +377,93 @@ def draw_blank_schedule(axis: Any, report: dict[str, Any]) -> None:
 
 
 def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
-    """Draw retained logs in sequence, styled like the reference production sheet."""
+    """Sweep the taper-model profile into capped volumes at retained log cuts."""
     logs = inventory["logs"]
     total = sum(float(log["length_m"]) for log in logs)
+    stations = sorted(
+        inventory["tree"].get("stem_stations", []),
+        key=lambda station: float(station["height_m"]),
+    )
+    axial_scale = .74
+    radius_scale = 2.0
+    cap_depth = .16
+    cut_gap = .14
+
+    def radius_at(height_m: float) -> float:
+        """Linearly interpolate a radius from the stored taper-model stations."""
+        if not stations:
+            raise ValueError("Tree taper model has no stem stations to sweep")
+        if height_m <= float(stations[0]["height_m"]):
+            return float(stations[0]["radius_m"])
+        for lower, upper in zip(stations, stations[1:]):
+            lower_height = float(lower["height_m"])
+            upper_height = float(upper["height_m"])
+            if lower_height <= height_m <= upper_height:
+                fraction = (height_m - lower_height) / max(upper_height - lower_height, 1e-12)
+                return float(lower["radius_m"]) + fraction * (
+                    float(upper["radius_m"]) - float(lower["radius_m"])
+                )
+        return float(stations[-1]["radius_m"])
+
     x = 0.0
     for index, log in enumerate(logs):
         length = float(log["length_m"])
-        diameter = float(log["butt_diameter_cm"]) / 100.0
-        height = max(.22, min(.65, diameter))
-        axis.add_patch(Rectangle((x, -.5 * height), length, height, facecolor=CREAM, edgecolor="#999933", linewidth=1.0))
-        axis.text(x + length / 2, -.5 * height - .12, f"{length:.2f} m", ha="center", va="top", fontsize=7.5, color=INK)
-        axis.text(x + length / 2, .5 * height + .10, log["id"].replace("sampled_", ""), ha="center", va="bottom", fontsize=7, color=MUTED)
-        x += length
+        start = float(log["start_height_m"])
+        end = float(log["end_height_m"])
+        segment_stations = [
+            (start, radius_at(start)),
+            *[
+                (float(station["height_m"]), float(station["radius_m"]))
+                for station in stations
+                if start < float(station["height_m"]) < end
+            ],
+            (end, radius_at(end)),
+        ]
+        profile = [
+            (x + (height - start) * axial_scale, radius * radius_scale)
+            for height, radius in segment_stations
+        ]
+        visual_length = length * axial_scale
+        butt_radius = profile[0][1]
+        tip_radius = profile[-1][1]
+        color = TYPE_COLORS[index % len(TYPE_COLORS)]
+
+        # The front face follows every stored taper station. Its top and lower
+        # outlines are the swept axisymmetric profile, not a simple frustum.
+        axis.add_patch(Polygon(
+            [(x_value, radius) for x_value, radius in profile]
+            + [(x_value, -radius) for x_value, radius in reversed(profile)],
+            closed=True, facecolor="#EEF2F1", edgecolor=color, linewidth=1.0,
+        ))
+        # A subdued lower-side band shades the swept volume. Deliberately do
+        # not draw an offset top face: it obscures the taper profile at this
+        # scale and adds a visually misleading planar surface.
+        axis.add_patch(Polygon(
+            [(x_value, -radius) for x_value, radius in profile]
+            + [(x_value + cap_depth, -radius + cap_depth) for x_value, radius in reversed(profile)],
+            closed=True, facecolor=color, edgecolor=color, alpha=.25, linewidth=.65,
+        ))
+        # Elliptical cut faces explicitly cap every 6 m log segment.
+        axis.add_patch(Ellipse((profile[0][0], 0), cap_depth * .72, 2 * butt_radius,
+                               facecolor=color, edgecolor=color, alpha=.18, linewidth=.9, zorder=3))
+        axis.add_patch(Ellipse((profile[-1][0], 0), cap_depth * .72, 2 * tip_radius,
+                               facecolor=color, edgecolor=color, alpha=.18, linewidth=.9, zorder=3))
+        axis.text(x + visual_length / 2, -max(butt_radius, tip_radius) - .16, f"{length:.2f} m", ha="center", va="top", fontsize=7.5, color=INK)
+        axis.text(x + visual_length / 2, max(butt_radius, tip_radius) + .19, log["id"].replace("sampled_", ""), ha="center", va="bottom", fontsize=7, color=MUTED)
+        x += visual_length + cut_gap
         if index < len(logs) - 1:
-            axis.axvline(x, ymin=.34, ymax=.66, color="#999933", linewidth=1.2)
+            axis.text(x - cut_gap / 2, .04, f"{end:.2f} m cut", color=MUTED, fontsize=5.8, ha="center", va="bottom", rotation=90)
     species = inventory["source"]["tree_species"]
-    axis.set_xlim(-.1, total + .1)
-    axis.set_ylim(-.75, .85)
+    axis.set_xlim(-.1, x - cut_gap + cap_depth + .15)
+    maximum_radius = max(float(station["radius_m"]) for station in stations) * radius_scale
+    axis.set_ylim(-maximum_radius - .42, maximum_radius + .60)
     axis.axis("off")
-    axis.set_title("Stem and retained logs", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
-    axis.text(total / 2, .67, f"{species}  |  {total:.2f} m usable stem", ha="center", color=MUTED, fontsize=8)
+    axis.set_title("Taper-model stem segmented into capped logs", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text((x - cut_gap) / 2, maximum_radius + .38, f"{species}  |  {total:.2f} m usable stem  |  swept from stored taper stations", ha="center", color=MUTED, fontsize=7.4)
 
 
 def draw_inventory_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
-    """Show labelled physical boards; selected IDs match the cutting-plan grid."""
+    """Show labelled physical slabs; selected IDs match the cutting-plan grid."""
     boards_by_log: dict[str, list[dict[str, Any]]] = {}
     for board in inventory["boards"]:
         boards_by_log.setdefault(board["source_log_id"], []).append(board)
@@ -438,11 +541,12 @@ def draw_solver_summary(axis: Any, report: dict[str, Any], validation: dict[str,
     axis.text(.5, .76, f"Maximum complete trusses: {capacity}", ha="center", color=INK, fontsize=20, fontweight="bold")
     axis.text(.5, .48, f"TOTAL OPTIMIZATION WALL TIME: {elapsed:.2f} s", ha="center", color="#117733", fontsize=13, fontweight="bold", bbox={"boxstyle": "round,pad=.45", "facecolor": "#E6F2EC", "edgecolor": TEAL})
     axis.text(.5, .23, f"LP {lp:.2f} s  |  pricing {pricing:.2f} s  |  integer master {integer:.2f} s  |  {summary.get('generated_patterns', 0)} generated columns", ha="center", color=INK, fontsize=8.5)
-    axis.text(.5, .06, f"{summary.get('physical_boards', 0)} physical boards  |  area bound {summary.get('area_upper_bound_trusses', 0)} trusses  |  {audit}", ha="center", color=MUTED, fontsize=8)
+    slab_count = summary.get("physical_slabs", summary.get("physical_boards", 0))
+    axis.text(.5, .06, f"{slab_count} physical slabs  |  area bound {summary.get('area_upper_bound_trusses', 0)} trusses  |  {audit}", ha="center", color=MUTED, fontsize=8)
 
 
 def draw_cutting_layout_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
-    """Draw the selected board layouts in a compact reference-sheet grid."""
+    """Draw the selected slab cutting layouts in a compact reference-sheet grid."""
     by_id = {board["id"]: board for board in inventory["boards"]}
     patterns = report.get("best_solution", {}).get("selected_patterns", [])
     used = {pattern["board_id"] for pattern in patterns}
@@ -473,19 +577,143 @@ def draw_cutting_layout_grid(axis: Any, inventory: dict[str, Any], report: dict[
         width = cell_width * float(board["length_m"]) / max_length
         height = cell_height * max(.16, float(board["width_m"]) / max_depth)
         axis.add_patch(Rectangle((x0, y0), width, height, facecolor="white", edgecolor=MUTED, linewidth=.55))
-    axis.text(0, intact_y + .18, f"Remaining intact boards: {len(intact)}", color=MUTED, fontsize=7.5)
+    axis.text(0, intact_y + .18, f"Remaining intact slabs: {len(intact)}", color=MUTED, fontsize=7.5)
     axis.set_xlim(-.05, columns * (cell_width + gap_x) - gap_x + .1)
     axis.set_ylim(intact_y - max(0, (len(intact) - 1) // columns) * (cell_height + .08) - .08, rows * (cell_height + gap_y) + .2)
     axis.axis("off")
     axis.set_title("Selected guillotine slab cutting plan", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
-def render(
+
+
+def draw_topology_metadata(
+    axis: Any,
+    report: dict[str, Any],
+    validation: dict[str, Any] | None,
+) -> None:
+    """Report capacity, run time, and structural-validation status for one topology."""
+    axis.axis("off")
+    summary = report.get("summary", {})
+    capacity = int(summary.get("proved_feasible_truss_count", 0))
+    seconds = summary.get("production_capacity_seconds")
+    timing = "not recorded" if seconds is None else f"{float(seconds):.1f} s"
+    validation_status = (validation or {}).get("status", "not checked")
+    if validation_status == "passed":
+        validation_text, validation_color = "structurally validated", TEAL
+    elif validation_status == "failed":
+        validation_text, validation_color = "structurally infeasible", RUST
+    else:
+        validation_text, validation_color = f"validation: {validation_status.replace('_', ' ')}", "#999933"
+    capacity_type = report.get("capacity_type", "")
+    capacity_text = (
+        "maximum under zero-kerf model"
+        if capacity_type == "exact_maximum_under_zero_kerf_guillotine_cutting_model"
+        else "conservative padded-kerf capacity"
+    )
+    axis.text(.01, .78, f"Capacity: {capacity} truss{'es' if capacity != 1 else ''}", color=INK, fontsize=7.1, fontweight="bold", va="top")
+    axis.text(.01, .47, f"Optimization: {timing}", color=MUTED, fontsize=6.4, va="top")
+    axis.text(.01, .18, validation_text, color=validation_color, fontsize=6.5, fontweight="bold", va="top")
+    axis.text(.52, .47, capacity_text, color=MUTED, fontsize=5.7, va="top")
+
+
+def draw_log_cross_sections(axis: Any, inventory: dict[str, Any]) -> None:
+    """Draw every retained log with its taper-derived slab slicing at the large end."""
+    logs = inventory["logs"]
+    boards_by_log: dict[str, list[dict[str, Any]]] = {}
+    for board in inventory["boards"]:
+        boards_by_log.setdefault(board["source_log_id"], []).append(board)
+
+    axis.axis("off")
+    axis.set_title("Log slicing cross-sections", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    for index, log in enumerate(logs):
+        inset = axis.inset_axes((index / len(logs) + .03, .08, .88 / len(logs), .78))
+        radius = float(log["butt_diameter_cm"]) / 200.0
+        small_radius = float(log["tip_diameter_cm"]) / 200.0
+        inset.add_patch(Circle((0, 0), radius, facecolor=CREAM, edgecolor=INK, linewidth=1.0))
+        inset.add_patch(Circle((0, 0), small_radius, fill=False, edgecolor=MUTED, linestyle=(0, (3, 2)), linewidth=.8))
+        for slab in boards_by_log.get(log["id"], []):
+            band = slab["saw_band"]
+            inset.add_patch(Rectangle(
+                (-float(slab["width_m"]) / 2, float(band["lower_y_m"])),
+                float(slab["width_m"]),
+                float(band["upper_y_m"]) - float(band["lower_y_m"]),
+                facecolor=TYPE_COLORS[index % len(TYPE_COLORS)], edgecolor=TYPE_COLORS[index % len(TYPE_COLORS)],
+                alpha=.28, linewidth=.55,
+            ))
+        inset.set_aspect("equal")
+        inset.set_xlim(-radius * 1.24, radius * 1.24)
+        inset.set_ylim(-radius * 1.35, radius * 1.35)
+        inset.axis("off")
+        inset.set_title(
+            f"{log['id']}  |  {len(boards_by_log.get(log['id'], []))} slabs\n"
+            f"Ø {float(log['butt_diameter_cm']) * 10:.0f} → {float(log['tip_diameter_cm']) * 10:.0f} mm",
+            fontsize=6.3, color=INK, pad=2,
+        )
+def render_summary(
     inventory: dict[str, Any],
     reports: dict[str, dict[str, Any]],
     models: dict[str, dict[str, Any]],
     output: Path,
     validation_reports: dict[str, dict[str, Any]] | None = None,
 ) -> None:
-    """Render a production sheet styled around the selected best topology."""
+    """Render the all-topology capacity, schedule, and validation summary."""
+    validation_reports = validation_reports or {}
+    if not reports:
+        figure, axis = plt.subplots(figsize=(12, 7), facecolor="white")
+        axis.text(.5, .5, "No production-capacity reports available", ha="center", va="center", color=MUTED, fontsize=16)
+        axis.axis("off")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(output, dpi=180, facecolor="white")
+        plt.close(figure)
+        return
+
+    dimensions = inventory["tree"]["sampled_dimensions"]
+    figure = plt.figure(figsize=(17, 22), facecolor="white")
+    grid = figure.add_gridspec(28, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.05, wspace=.92)
+    figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / topology capacity summary", ha="center", fontsize=18, color=INK, fontweight="bold")
+    figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m", ha="center", fontsize=9.5, color=MUTED)
+    figure.text(.5, .920, "Each topology is independently sized, stock-screened, and optimized against the same slab inventory. Colours identify lumber-board types; dimensions are metric.", ha="center", fontsize=8.2, color=MUTED)
+
+    capacity_axis = figure.add_subplot(grid[0:5, 0:7])
+    note_axis = figure.add_subplot(grid[0:5, 8:12])
+    draw_capacity_comparison(capacity_axis, reports, validation_reports)
+    note_axis.axis("off")
+    note_axis.text(0, .92, "How to read this sheet", color=INK, fontsize=12, fontweight="bold", va="top")
+    note_axis.text(0, .68, "Teal = structurally validated\nRose = structurally infeasible\nOlive = validation not completed", color=MUTED, fontsize=8, va="top", linespacing=1.55)
+    note_axis.text(0, .20, "The second sheet documents the highest-capacity topology’s logs, slab inventory, and log slicing.", color=MUTED, fontsize=7.2, va="top", wrap=True)
+
+    for index, name in enumerate(sorted(models)):
+        row, column = divmod(index, 3)
+        topology_axis = figure.add_subplot(
+            grid[6 + row * 11:11 + row * 11, column * 4:(column + 1) * 4]
+        )
+        schedule_axis = figure.add_subplot(
+            grid[11 + row * 11:15 + row * 11, column * 4:(column + 1) * 4]
+        )
+        metadata_axis = figure.add_subplot(
+            grid[15 + row * 11:17 + row * 11, column * 4:(column + 1) * 4]
+        )
+        draw_topology_capacity(
+            topology_axis,
+            models[name],
+            reports.get(name, {}),
+            validation_reports.get(name),
+            compact=True,
+        )
+        draw_compact_lumber_schedule(schedule_axis, reports.get(name, {}))
+        draw_topology_metadata(metadata_axis, reports.get(name, {}), validation_reports.get(name))
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=180, facecolor="white")
+    plt.close(figure)
+
+
+def render_selected_topology(
+    inventory: dict[str, Any],
+    reports: dict[str, dict[str, Any]],
+    models: dict[str, dict[str, Any]],
+    output: Path,
+    validation_reports: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    """Render the inventory and slicing sheet for the highest-capacity topology."""
     validation_reports = validation_reports or {}
     primary = selected_report(reports)
     if primary is None:
@@ -499,54 +727,47 @@ def render(
 
     topology = primary["topology"]
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure = plt.figure(figsize=(17, 24), facecolor="white")
-    grid = figure.add_gridspec(30, 12, left=.055, right=.96, bottom=.035, top=.92, hspace=1.12, wspace=.95)
-    figure.text(.5, .962, f"{inventory['source']['tree_species']} sampled tree / {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
-    figure.text(.5, .940, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
-    figure.text(.5, .922, "Colours: required lumber-board types  |  outlined rectangles: retained intact slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
+    figure = plt.figure(figsize=(17, 19), facecolor="white")
+    grid = figure.add_gridspec(23, 12, left=.055, right=.96, bottom=.045, top=.90, hspace=1.15, wspace=.95)
+    figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / selected {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
+    figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
+    figure.text(.5, .920, "Colours: required lumber-board types  |  shaded rectangles: milled slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
 
     truss_axis = figure.add_subplot(grid[0:5, 0:4])
     schedule_axis = figure.add_subplot(grid[0:5, 4:8])
     stem_axis = figure.add_subplot(grid[0:5, 8:12])
-    inventory_axis = figure.add_subplot(grid[5:10, 0:6])
-    capacity_axis = figure.add_subplot(grid[5:10, 7:12])
-    summary_axis = figure.add_subplot(grid[10:12, 0:12])
-    cutting_axis = figure.add_subplot(grid[12:21, 0:12])
-    alternatives_title_axis = figure.add_subplot(grid[21:22, 0:12])
+    slicing_axis = figure.add_subplot(grid[5:11, 0:12])
+    inventory_axis = figure.add_subplot(grid[11:18, 0:12])
+    summary_axis = figure.add_subplot(grid[19:22, 0:12])
 
     draw_primary_truss(truss_axis, models[topology], primary)
     draw_blank_schedule(schedule_axis, primary)
     draw_log_schematic(stem_axis, inventory)
+    draw_log_cross_sections(slicing_axis, inventory)
     draw_inventory_grid(inventory_axis, inventory, primary)
-    draw_capacity_comparison(capacity_axis, reports, validation_reports)
     draw_solver_summary(summary_axis, primary, validation_reports.get(topology))
-    draw_cutting_layout_grid(cutting_axis, inventory, primary)
-
-    alternatives_title_axis.axis("off")
-    alternatives_title_axis.text(
-        0, .5, "Alternative topology schedules",
-        color=INK, fontsize=13, fontweight="bold", va="center",
-    )
-    alternatives_title_axis.text(
-        .31, .5,
-        "Each is independently sized, stock-screened, and optimized against the same tree inventory.",
-        color=MUTED, fontsize=8, va="center",
-    )
-    for index, name in enumerate(sorted(models)):
-        row, column = divmod(index, 3)
-        topology_axis = figure.add_subplot(
-            grid[22 + row * 4:26 + row * 4, column * 4:(column + 1) * 4]
-        )
-        draw_topology_capacity(
-            topology_axis,
-            models[name],
-            reports.get(name, {}),
-            validation_reports.get(name),
-        )
 
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=180, facecolor="white")
     plt.close(figure)
+
+
+def render(
+    inventory: dict[str, Any],
+    reports: dict[str, dict[str, Any]],
+    models: dict[str, dict[str, Any]],
+    output: Path,
+    validation_reports: dict[str, dict[str, Any]] | None = None,
+    selected_topology_output: Path | None = None,
+) -> None:
+    """Write the topology summary and the selected-topology inventory sheet."""
+    selected_topology_output = selected_topology_output or output.with_name(
+        "production_capacity_selected_topology.png"
+    )
+    render_summary(inventory, reports, models, output, validation_reports)
+    render_selected_topology(
+        inventory, reports, models, selected_topology_output, validation_reports
+    )
 
 
 def main() -> None:
@@ -555,7 +776,8 @@ def main() -> None:
     parser.add_argument("--production-dir", type=Path, default=Path("outputs/models/current/production_capacity"))
     parser.add_argument("--model-dir", type=Path, default=Path("outputs/models/current"))
     parser.add_argument("--selected-stock-validation-dir", type=Path, default=Path("outputs/models/current/selected_stock_validation"))
-    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.png"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.png"), help="All-topology summary PNG")
+    parser.add_argument("--selected-topology-output", type=Path, default=Path("outputs/visualizations/production_capacity_selected_topology.png"), help="Highest-capacity topology inventory/slicing PNG")
     args = parser.parse_args()
 
     inventory = load_json(args.inventory)
@@ -574,8 +796,12 @@ def main() -> None:
         for path in args.selected_stock_validation_dir.glob("*.json")
         if path.name != "summary.json"
     }
-    render(inventory, reports, models, args.output, validations)
+    render(
+        inventory, reports, models, args.output, validations,
+        args.selected_topology_output,
+    )
     print(f"Wrote {args.output.resolve()}")
+    print(f"Wrote {args.selected_topology_output.resolve()}")
 
 
 if __name__ == "__main__":
