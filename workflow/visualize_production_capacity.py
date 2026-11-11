@@ -721,8 +721,8 @@ def render_selected_topology(
 
     topology = primary["topology"]
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure = plt.figure(figsize=(17, 19), facecolor="white")
-    grid = figure.add_gridspec(23, 12, left=.055, right=.96, bottom=.045, top=.90, hspace=1.15, wspace=.95)
+    figure = plt.figure(figsize=(17, 23), facecolor="white")
+    grid = figure.add_gridspec(30, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.15, wspace=.95)
     figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / selected {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
     figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
     figure.text(.5, .920, "Colours: required lumber-board types  |  shaded rectangles: milled slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
@@ -730,15 +730,17 @@ def render_selected_topology(
     truss_axis = figure.add_subplot(grid[0:5, 0:4])
     schedule_axis = figure.add_subplot(grid[0:5, 4:8])
     stem_axis = figure.add_subplot(grid[0:5, 8:12])
-    slicing_axis = figure.add_subplot(grid[5:11, 0:12])
-    inventory_axis = figure.add_subplot(grid[11:18, 0:12])
-    summary_axis = figure.add_subplot(grid[19:22, 0:12])
+    slicing_axis = figure.add_subplot(grid[5:10, 0:12])
+    inventory_axis = figure.add_subplot(grid[10:16, 0:12])
+    cutting_plan_axis = figure.add_subplot(grid[16:25, 0:12])
+    summary_axis = figure.add_subplot(grid[26:29, 0:12])
 
     draw_primary_truss(truss_axis, models[topology], primary)
     draw_blank_schedule(schedule_axis, primary)
     draw_log_schematic(stem_axis, inventory)
     draw_log_cross_sections(slicing_axis, inventory)
     draw_inventory_grid(inventory_axis, inventory, primary)
+    draw_cutting_layout_grid(cutting_plan_axis, inventory, primary)
     draw_solver_summary(summary_axis, primary, validation_reports.get(topology))
 
     output.parent.mkdir(parents=True, exist_ok=True)

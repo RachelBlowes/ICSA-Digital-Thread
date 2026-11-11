@@ -2,7 +2,7 @@
 
 The no-argument invocation is intentionally the normal working mode: one
 sampled Red maple tree (seed 78), all configured truss topologies, and the
-current Wood Handbook material workflow. Larger all-species studies are kept
+current NDS material workflow. Larger all-species studies are kept
 in their dedicated modules so they cannot be triggered accidentally here.
 
 Examples:
@@ -47,7 +47,7 @@ PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
     "outputs/visualizations/production_capacity_selected_topology.png"
 )
 TREE_SPECIES = "Red maple"
-MATERIAL_SOURCE = "wood_handbook"
+MATERIAL_SOURCE = "nds"
 TREE_SEED = 78
 TREE_STATIONS = 101
 TREE_OUTPUT_PATH = Path("outputs/trees/generated_trees.json")
@@ -481,7 +481,7 @@ def generate_tree_inventory(
     log_length_m: float,
     kerf_mm: float,
     board_thickness_mm: float,
-    material_source: str = "wood_handbook",
+    material_source: str = "nds",
 ) -> Path:
     """Sample the selected tree, write its slab inventory, and render a sheet."""
     trees = comparison_tree_geometries(seed=seed, stations=stations)

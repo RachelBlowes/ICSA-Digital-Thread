@@ -36,10 +36,10 @@ from main import (
     write_selected_stock_validation_reports,
     write_models,
 )
-from workflow.species_materials import material_for_species
+from workflow.nds_materials import included_species, material_for_species
 from workflow.topologies import TOPOLOGY_FACTORIES
 from workflow.tree_inventory import make_tree_board_inventory
-from workflow.tree_taper import SPECIES, sample_tree_geometry
+from workflow.tree_taper import sample_tree_geometry
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_distribution")
@@ -154,6 +154,12 @@ def run_study(
 ) -> list[dict[str, Any]]:
     if samples < 2:
         raise ValueError("At least two tree samples per species are required for a violin plot.")
+    unsupported = sorted(set(species_names).difference(included_species()))
+    if unsupported:
+        raise ValueError(
+            "NDS distribution accepts only CSV-included species: "
+            + ", ".join(unsupported)
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     all_records: list[dict[str, Any]] = []
 
@@ -192,7 +198,7 @@ def run_study(
             inventory = make_tree_board_inventory(
                 tree, species_name=species, scenario=f"monte_carlo_{sample_index + 1:03d}",
                 log_length_m=LOG_LENGTH_M, kerf_mm=KERF_MM,
-                thickness_mm=BOARD_THICKNESS_MM, material_source="wood_handbook",
+                thickness_mm=BOARD_THICKNESS_MM, material_source="nds",
             )
             sample_dir.mkdir(parents=True, exist_ok=True)
             inventory_path = sample_dir / "inventory.json"
@@ -230,7 +236,11 @@ def run_study(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--species", nargs="+", choices=sorted(SPECIES), default=sorted(SPECIES))
+    parser.add_argument(
+        "--species", nargs="+", choices=included_species(),
+        default=list(included_species()),
+        help="NDS-included species to include (default: all CSV rows marked Y)",
+    )
     parser.add_argument("--topologies", nargs="+", choices=sorted(TOPOLOGY_FACTORIES), default=sorted(TOPOLOGY_FACTORIES))
     parser.add_argument("--samples", type=int, default=25, help="Independent tree samples per species (default: 25)")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)

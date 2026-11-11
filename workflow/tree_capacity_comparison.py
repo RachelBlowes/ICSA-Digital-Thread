@@ -35,10 +35,10 @@ from main import (
     write_selected_stock_validation_reports,
     write_models,
 )
-from workflow.species_materials import material_for_species
+from workflow.nds_materials import included_species, material_for_species
 from workflow.topologies import TOPOLOGY_FACTORIES
 from workflow.tree_inventory import make_tree_board_inventory
-from workflow.tree_taper import SPECIES, comparison_tree_geometries
+from workflow.tree_taper import comparison_tree_geometries
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_comparison")
@@ -114,7 +114,7 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
     axis.invert_yaxis()
     axis.set_xlabel("complete trusses from one sampled tree", color=INK)
     axis.set_title("STRUCTURALLY VALIDATED TRUSS PRODUCTION BY SAMPLED TREE", loc="left", color=INK, fontweight="bold", pad=16)
-    axis.text(0, 1.01, "Bars use species-specific Wood Handbook material records. Red × = a production plan existed, but its selected sections did not meet the Karamba sizing target; plotted capacity is zero.", transform=axis.transAxes, color=MUTED, fontsize=8.5, va="bottom")
+    axis.text(0, 1.01, "Bars use species-specific NDS material records for CSV-included species. Red × = a production plan existed, but its selected sections did not meet the Karamba sizing target; plotted capacity is zero.", transform=axis.transAxes, color=MUTED, fontsize=8.5, va="bottom")
     axis.grid(axis="x", color="#dce9ec", linewidth=0.7)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
@@ -140,6 +140,12 @@ def run_study(
     verify_selected_stock: bool = False,
 ) -> list[dict[str, Any]]:
     """Run the complete species-specific pipeline and write comparison data."""
+    unsupported = sorted(set(species_names).difference(included_species()))
+    if unsupported:
+        raise ValueError(
+            "NDS comparison accepts only CSV-included species: "
+            + ", ".join(unsupported)
+        )
     trees = comparison_tree_geometries(seed=seed, stations=stations)
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "tree_samples.json").write_text(json.dumps(trees, indent=2), encoding="utf-8")
@@ -164,7 +170,7 @@ def run_study(
         inventory = make_tree_board_inventory(
             trees[species]["sampled"], species_name=species, scenario="sampled",
             log_length_m=LOG_LENGTH_M, kerf_mm=KERF_MM,
-            thickness_mm=BOARD_THICKNESS_MM, material_source="wood_handbook",
+            thickness_mm=BOARD_THICKNESS_MM, material_source="nds",
         )
         species_dir.mkdir(parents=True, exist_ok=True)
         inventory_path.write_text(json.dumps(inventory, indent=2), encoding="utf-8")
@@ -208,7 +214,11 @@ def run_study(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--species", nargs="+", choices=sorted(SPECIES), default=sorted(SPECIES), help="Sampled species to include (default: all)")
+    parser.add_argument(
+        "--species", nargs="+", choices=included_species(),
+        default=list(included_species()),
+        help="NDS-included sampled species to include (default: all CSV rows marked Y)",
+    )
     parser.add_argument("--topologies", nargs="+", choices=sorted(TOPOLOGY_FACTORIES), default=sorted(TOPOLOGY_FACTORIES))
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--plot-output", type=Path, default=DEFAULT_PLOT)

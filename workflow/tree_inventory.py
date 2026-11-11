@@ -153,13 +153,13 @@ def make_tree_board_inventory(
     kerf_mm: float = 3.175,
     thickness_mm: float = 38.1,
     material: dict[str, Any] | None = None,
-    material_source: str = "wood_handbook",
+    material_source: str = "nds",
 ) -> dict[str, Any]:
     """Saw the below-crown stem into physical slabs in metric units."""
     if min(log_length_m, kerf_mm, thickness_mm) <= 0:
         raise ValueError("log length, kerf, and thickness must be positive")
 
-    # Species-specific Wood Handbook clear-wood properties drive both the FEA
+    # The selected species-specific material registry drives both the FEA
     # reference model and the preliminary cutting screen.
     if material is None:
         if material_source == "wood_handbook":
