@@ -17,11 +17,11 @@ from typing import Any
 
 
 DEFAULT_FILES = [
-    "king_post.json",
+    "scissor.json",
     "queen_post.json",
     "howe.json",
     "fink.json",
-    "monopitch.json",
+    "pratt.json",
     "fan.json",
 ]
 

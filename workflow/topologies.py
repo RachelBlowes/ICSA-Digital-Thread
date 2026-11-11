@@ -189,6 +189,32 @@ def make_king_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_
     )
 
 
+def make_scissor(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
+    """Make a symmetric scissor truss with crossed, raised tie members."""
+    quarter = span_m / 4.0
+    nodes = [
+        ("B0", 0, 0), ("B4", span_m, 0),
+        ("T1", quarter, rise_m / 2.0), ("T2", span_m / 2.0, rise_m),
+        ("T3", 3.0 * quarter, rise_m / 2.0),
+        # Intersection of ties B0-T3 and B4-T1.
+        ("C0", span_m / 2.0, rise_m / 3.0),
+    ]
+    members = [
+        ("TC0", "B0", "T1", "top_chord", "beam"),
+        ("TC1", "T1", "T2", "top_chord", "beam"),
+        ("TC2", "T2", "T3", "top_chord", "beam"),
+        ("TC3", "T3", "B4", "top_chord", "beam"),
+        # Split the intersecting ties at C0 so the analysis has a physical
+        # central scissor joint rather than two members passing through.
+        ("SC0", "B0", "C0", "scissor_tie", "truss"),
+        ("SC1", "C0", "T3", "scissor_tie", "truss"),
+        ("SC2", "B4", "C0", "scissor_tie", "truss"),
+        ("SC3", "C0", "T1", "scissor_tie", "truss"),
+        ("V0", "C0", "T2", "vertical", "truss"),
+    ]
+    return _make_model("scissor", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
+
+
 def _four_panel_nodes(span_m: float, rise_m: float) -> list[NodeSpec]:
     quarter = span_m / 4
     return [
@@ -294,6 +320,20 @@ def make_queen_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN
     return _make_model("queen_post", nodes, members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
 
 
+def make_pratt(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
+    """Make a four-panel pitched Pratt truss with diagonals sloping to centre."""
+    members = _four_panel_chords() + [
+        ("V1", "B1", "T1", "vertical", "truss"),
+        ("V2", "B2", "T2", "vertical", "truss"),
+        ("V3", "B3", "T3", "vertical", "truss"),
+        # Pratt diagonals slope upward toward the apex/centre of the truss,
+        # reversing the Howe diagonal direction while retaining its panel grid.
+        ("D1", "B1", "T2", "pratt_diagonal", "truss"),
+        ("D2", "B3", "T2", "pratt_diagonal", "truss"),
+    ]
+    return _make_model("pratt", _four_panel_nodes(span_m, rise_m), members, span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m)
+
+
 def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     quarter = span_m / 4
     nodes = [(f"B{i}", i * quarter, 0) for i in range(5)] + [
@@ -310,12 +350,21 @@ def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_
 
 TOPOLOGY_FACTORIES: dict[str, Callable[..., dict[str, Any]]] = {
     "king_post": make_king_post,
+    "scissor": make_scissor,
     "queen_post": make_queen_post,
     "howe": make_howe,
     "fink": make_fink,
-    "monopitch": make_monopitch,
+    "pratt": make_pratt,
     "fan": make_fan,
+    # Kept for loading or explicitly rerunning legacy monopitch studies. It is
+    # intentionally excluded from DEFAULT_TOPOLOGIES below.
+    "monopitch": make_monopitch,
 }
+
+# Topologies run by default in the single-tree and batch workflows. Pratt and
+# scissor replace the former monopitch and king-post alternatives; legacy
+# factories remain explicit opt-in command-line choices.
+DEFAULT_TOPOLOGIES = ("fan", "fink", "howe", "pratt", "queen_post", "scissor")
 
 
 def make_topology(name: str, **kwargs: Any) -> dict[str, Any]:

@@ -37,7 +37,7 @@ from main import (
     write_models,
 )
 from workflow.nds_materials import included_species, material_for_species
-from workflow.topologies import TOPOLOGY_FACTORIES
+from workflow.topologies import DEFAULT_TOPOLOGIES, TOPOLOGY_FACTORIES
 from workflow.tree_inventory import make_tree_board_inventory
 from workflow.tree_taper import sample_tree_geometry
 
@@ -241,7 +241,7 @@ def main() -> None:
         default=list(included_species()),
         help="NDS-included species to include (default: all CSV rows marked Y)",
     )
-    parser.add_argument("--topologies", nargs="+", choices=sorted(TOPOLOGY_FACTORIES), default=sorted(TOPOLOGY_FACTORIES))
+    parser.add_argument("--topologies", nargs="+", choices=sorted(TOPOLOGY_FACTORIES), default=list(DEFAULT_TOPOLOGIES))
     parser.add_argument("--samples", type=int, default=25, help="Independent tree samples per species (default: 25)")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--plot-output", type=Path, default=DEFAULT_PLOT)

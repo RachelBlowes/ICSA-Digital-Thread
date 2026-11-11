@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -177,7 +178,7 @@ def draw_topology_capacity(
     *,
     compact: bool = False,
 ) -> None:
-    """Draw topology geometry with member lumber-board-section assignments."""
+    """Draw topology geometry with physical in-plane board-depth profiles."""
     nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
     members = model["members"]
     blank_types = report.get("blank_types", [])
@@ -186,10 +187,6 @@ def draw_topology_capacity(
         for blank_type in blank_types
         for member_id in blank_type["member_ids"]
     }
-    max_depth = max(
-        (float(blank_type["depth_m"]) for blank_type in blank_types),
-        default=1.0,
-    )
     type_colors = {
         blank_type["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)]
         for index, blank_type in enumerate(blank_types)
@@ -202,18 +199,26 @@ def draw_topology_capacity(
         if blank_type:
             depth = float(blank_type["depth_m"])
             color = type_colors[blank_type["type_id"]]
-            line_width = 1.1 + 6.2 * depth / max_depth
+            delta_x, delta_z = float(end[0] - start[0]), float(end[2] - start[2])
+            length = hypot(delta_x, delta_z)
+            normal_x, normal_z = -delta_z / length, delta_x / length
+            half_depth = depth / 2.0
+            profile = [
+                (start[0] + normal_x * half_depth, start[2] + normal_z * half_depth),
+                (end[0] + normal_x * half_depth, end[2] + normal_z * half_depth),
+                (end[0] - normal_x * half_depth, end[2] - normal_z * half_depth),
+                (start[0] - normal_x * half_depth, start[2] - normal_z * half_depth),
+            ]
+            axis.add_patch(
+                Polygon(profile, closed=True, facecolor=color, edgecolor=color,
+                        linewidth=.28, zorder=2)
+            )
         else:
             color = PALE
-            line_width = 1.0
-        axis.plot(
-            [start[0], end[0]],
-            [start[2], end[2]],
-            color=color,
-            linewidth=line_width,
-            solid_capstyle="round",
-            zorder=2,
-        )
+            axis.plot(
+                [start[0], end[0]], [start[2], end[2]], color=color,
+                linewidth=1.0, solid_capstyle="round", zorder=2,
+            )
         if blank_type:
             midpoint_x = (start[0] + end[0]) / 2.0
             midpoint_z = (start[2] + end[2]) / 2.0
@@ -228,6 +233,7 @@ def draw_topology_capacity(
                 fontweight="bold",
                 zorder=3,
             )
+    axis.autoscale_view()
     axis.set_aspect("equal", adjustable="box")
     axis.axis("off")
     capacity = report.get("summary", {}).get("proved_feasible_truss_count", 0)
@@ -331,7 +337,7 @@ def selected_report(reports: dict[str, dict[str, Any]]) -> dict[str, Any] | None
 
 
 def draw_primary_truss(axis: Any, model: dict[str, Any], report: dict[str, Any]) -> None:
-    """Draw the selected leading topology without dashboard annotations."""
+    """Draw the selected truss with actual in-plane board depths in metres."""
     nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
     by_member = {
         member_id: blank
@@ -339,16 +345,37 @@ def draw_primary_truss(axis: Any, model: dict[str, Any], report: dict[str, Any])
         for member_id in blank["member_ids"]
     }
     blanks = report.get("blank_types", [])
-    maximum_depth = max((float(blank["depth_m"]) for blank in blanks), default=1.0)
     colors = {blank["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)] for index, blank in enumerate(blanks)}
     for member in model["members"]:
         start, end = nodes[member["start_node"]], nodes[member["end_node"]]
         blank = by_member.get(member["id"])
         color = colors.get(blank["type_id"], PALE) if blank else PALE
-        width = 1.4 + (5.0 * float(blank["depth_m"]) / maximum_depth if blank else 0.0)
-        axis.plot([start[0], end[0]], [start[2], end[2]], color=color, linewidth=width, solid_capstyle="round")
+        if blank:
+            depth = float(blank["depth_m"])
+            delta_x, delta_z = float(end[0] - start[0]), float(end[2] - start[2])
+            length = hypot(delta_x, delta_z)
+            # Offset the member centreline by half its actual board depth in
+            # model metres. With an equal-aspect axis, this is a physical
+            # section profile relative to the truss span, not a point width.
+            normal_x, normal_z = -delta_z / length, delta_x / length
+            half_depth = depth / 2.0
+            profile = [
+                (start[0] + normal_x * half_depth, start[2] + normal_z * half_depth),
+                (end[0] + normal_x * half_depth, end[2] + normal_z * half_depth),
+                (end[0] - normal_x * half_depth, end[2] - normal_z * half_depth),
+                (start[0] - normal_x * half_depth, start[2] - normal_z * half_depth),
+            ]
+            axis.add_patch(
+                Polygon(profile, closed=True, facecolor=color, edgecolor=color,
+                        linewidth=.35, zorder=2)
+            )
+        else:
+            axis.plot([start[0], end[0]], [start[2], end[2]], color=color, linewidth=1.0, solid_capstyle="round", zorder=2)
         if blank:
             axis.text((start[0] + end[0]) / 2, (start[2] + end[2]) / 2, blank["type_id"], color="white", fontsize=7, fontweight="bold", ha="center", va="center")
+    # Polygons contribute their actual depth to the data limits before the
+    # equal-aspect transformation is applied.
+    axis.autoscale_view()
     axis.set_aspect("equal", adjustable="box")
     axis.axis("off")
     geometry = model["geometry"]
@@ -520,6 +547,43 @@ def draw_capacity_comparison(axis: Any, reports: dict[str, dict[str, Any]], vali
     axis.set_title("Topology capacity comparison", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
 
 
+def draw_mass_comparison(
+    axis: Any,
+    reports: dict[str, dict[str, Any]],
+    analysis_results: dict[str, dict[str, Any]],
+    validations: dict[str, dict[str, Any]],
+) -> None:
+    """Compare Karamba optimized-reference masses for the reported topologies."""
+    names = sorted(reports)
+    masses: list[float | None] = []
+    for name in names:
+        analysis = analysis_results.get(name, {})
+        result = analysis.get("result", analysis)
+        mass = result.get("mass_kg") if isinstance(result, dict) else None
+        masses.append(float(mass) if mass is not None else None)
+
+    available = [mass for mass in masses if mass is not None]
+    if not available:
+        axis.text(.5, .5, "No Karamba mass results available", ha="center", va="center", color=MUTED, fontsize=8)
+        axis.axis("off")
+        return
+
+    positions = list(range(len(names)))
+    axis.barh(positions, [mass or 0.0 for mass in masses], color=RUST, height=.62)
+    label_offset = max(available) * .025
+    for row, mass in enumerate(masses):
+        axis.text((mass or 0.0) + label_offset, row, f"{mass:.1f}" if mass is not None else "n/a", va="center", fontsize=7.3, color=INK)
+    axis.set_yticks(positions, [name.replace("_", " ").title() for name in names], fontsize=7)
+    axis.invert_yaxis()
+    axis.grid(axis="x", color=PALE, linewidth=.65)
+    axis.set_axisbelow(True)
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+    axis.set_xlabel("kg / optimized reference truss", fontsize=7.5, color=MUTED)
+    axis.set_title("Karamba optimized truss mass", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(0, 1.01, "Initial FEA / optimized cross-section sizing", transform=axis.transAxes, color=MUTED, fontsize=6.6, va="bottom")
+
+
 def draw_solver_summary(axis: Any, report: dict[str, Any], validation: dict[str, Any] | None) -> None:
     """Put the primary optimization result in the visual centre of the sheet."""
     axis.axis("off")
@@ -647,9 +711,11 @@ def render_summary(
     models: dict[str, dict[str, Any]],
     output: Path,
     validation_reports: dict[str, dict[str, Any]] | None = None,
+    analysis_results: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     """Render the all-topology capacity, schedule, and validation summary."""
     validation_reports = validation_reports or {}
+    analysis_results = analysis_results or {}
     if not reports:
         figure, axis = plt.subplots(figsize=(12, 7), facecolor="white")
         axis.text(.5, .5, "No production-capacity reports available", ha="center", va="center", color=MUTED, fontsize=16)
@@ -664,15 +730,12 @@ def render_summary(
     grid = figure.add_gridspec(28, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.05, wspace=.92)
     figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / topology capacity summary", ha="center", fontsize=18, color=INK, fontweight="bold")
     figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m", ha="center", fontsize=9.5, color=MUTED)
-    figure.text(.5, .920, "Each topology is independently sized, stock-screened, and optimized against the same slab inventory. Colours identify lumber-board types; dimensions are metric.", ha="center", fontsize=8.2, color=MUTED)
+    figure.text(.5, .920, "Each topology is independently sized, stock-screened, and optimized against the same slab inventory. Profiles use actual in-plane board depth relative to span. Capacity colours: teal = validated, rose = infeasible, olive = unchecked; mass is rose.", ha="center", fontsize=8.2, color=MUTED)
 
-    capacity_axis = figure.add_subplot(grid[0:5, 0:7])
-    note_axis = figure.add_subplot(grid[0:5, 8:12])
+    capacity_axis = figure.add_subplot(grid[0:5, 0:6])
+    mass_axis = figure.add_subplot(grid[0:5, 7:12])
     draw_capacity_comparison(capacity_axis, reports, validation_reports)
-    note_axis.axis("off")
-    note_axis.text(0, .92, "How to read this sheet", color=INK, fontsize=12, fontweight="bold", va="top")
-    note_axis.text(0, .68, "Teal = structurally validated\nRose = structurally infeasible\nOlive = validation not completed", color=MUTED, fontsize=8, va="top", linespacing=1.55)
-    note_axis.text(0, .20, "The second sheet documents the highest-capacity topology’s logs, slab inventory, and log slicing.", color=MUTED, fontsize=7.2, va="top", wrap=True)
+    draw_mass_comparison(mass_axis, reports, analysis_results, validation_reports)
 
     for index, name in enumerate(sorted(models)):
         row, column = divmod(index, 3)
@@ -755,12 +818,15 @@ def render(
     output: Path,
     validation_reports: dict[str, dict[str, Any]] | None = None,
     selected_topology_output: Path | None = None,
+    analysis_results: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     """Write the topology summary and the selected-topology inventory sheet."""
     selected_topology_output = selected_topology_output or output.with_name(
         "production_capacity_selected_topology.png"
     )
-    render_summary(inventory, reports, models, output, validation_reports)
+    render_summary(
+        inventory, reports, models, output, validation_reports, analysis_results
+    )
     render_selected_topology(
         inventory, reports, models, selected_topology_output, validation_reports
     )
@@ -792,9 +858,34 @@ def main() -> None:
         for path in args.selected_stock_validation_dir.glob("*.json")
         if path.name != "summary.json"
     }
+    manifest_path = args.model_dir / "manifest.json"
+    if manifest_path.is_file():
+        active_topologies = {
+            str(entry["topology"])
+            for entry in load_json(manifest_path).get("models", [])
+        }
+        if active_topologies:
+            # Output directories may retain reports from prior runs. The
+            # manifest is the authoritative current topology set.
+            models = {
+                name: model for name, model in models.items()
+                if name in active_topologies
+            }
+            reports = {
+                name: report for name, report in reports.items()
+                if name in active_topologies
+            }
+            validations = {
+                name: validation for name, validation in validations.items()
+                if name in active_topologies
+            }
+    analysis_results_path = args.model_dir / "analysis_results.json"
+    analysis_results = (
+        load_json(analysis_results_path) if analysis_results_path.is_file() else {}
+    )
     render(
         inventory, reports, models, args.output, validations,
-        args.selected_topology_output,
+        args.selected_topology_output, analysis_results,
     )
     print(f"Wrote {args.output.resolve()}")
     print(f"Wrote {args.selected_topology_output.resolve()}")

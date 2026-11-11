@@ -20,7 +20,7 @@ from time import perf_counter
 from pathlib import Path
 from typing import Any
 
-from workflow.topologies import TOPOLOGY_FACTORIES, apply_reference_material, make_topology
+from workflow.topologies import DEFAULT_TOPOLOGIES, TOPOLOGY_FACTORIES, apply_reference_material, make_topology
 from workflow.tree_inventory import make_tree_board_inventory
 from workflow.species_materials import material_for_species
 from workflow.nds_materials import material_for_species as nds_material_for_species
@@ -35,7 +35,7 @@ from workflow.visualize_trees import render as render_trees
 # Project settings: edit these values, then run `python main.py`.
 # Command-line options remain available when you want a one-off variation.
 # ---------------------------------------------------------------------------
-SPAN_M = 6.0
+SPAN_M = 10.0
 RISE_SPAN_RATIO = 0.25
 TOP_CHORD_LOAD_KN_PER_M = 1.5
 BOTTOM_CHORD_LOAD_KN_PER_M = 0
@@ -46,7 +46,7 @@ PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity
 PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
     "outputs/visualizations/production_capacity_selected_topology.png"
 )
-TREE_SPECIES = "Red maple"
+TREE_SPECIES = "Loblolly pine"
 MATERIAL_SOURCE = "nds"
 TREE_SEED = 78
 TREE_STATIONS = 101
@@ -530,8 +530,8 @@ def main() -> None:
         "--topologies",
         nargs="+",
         choices=sorted(TOPOLOGY_FACTORIES),
-        default=sorted(TOPOLOGY_FACTORIES),
-        help="Topologies to generate (default: all)",
+        default=list(DEFAULT_TOPOLOGIES),
+        help="Topologies to generate (default: standard set with Pratt)",
     )
     parser.add_argument("--span", type=float, default=SPAN_M, help="Span in metres")
     parser.add_argument(
@@ -849,6 +849,7 @@ def main() -> None:
         args.production_visualization_output,
         selected_stock_validation_reports,
         args.production_selected_topology_visualization_output,
+        results,
     )
     print(
         "Updated production-capacity visualization: "
