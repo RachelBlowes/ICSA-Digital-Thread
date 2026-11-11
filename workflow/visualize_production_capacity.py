@@ -433,21 +433,15 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
         axis.add_patch(Polygon(
             [(x_value, radius) for x_value, radius in profile]
             + [(x_value, -radius) for x_value, radius in reversed(profile)],
-            closed=True, facecolor="#EEF2F1", edgecolor=color, linewidth=1.0,
+            closed=True, facecolor=CREAM, edgecolor=color, linewidth=1.0,
         ))
-        # A subdued lower-side band shades the swept volume. Deliberately do
-        # not draw an offset top face: it obscures the taper profile at this
+        # Do not draw an offset top face: it obscures the taper profile at this
         # scale and adds a visually misleading planar surface.
-        axis.add_patch(Polygon(
-            [(x_value, -radius) for x_value, radius in profile]
-            + [(x_value + cap_depth, -radius + cap_depth) for x_value, radius in reversed(profile)],
-            closed=True, facecolor=color, edgecolor=color, alpha=.25, linewidth=.65,
-        ))
         # Elliptical cut faces explicitly cap every 6 m log segment.
         axis.add_patch(Ellipse((profile[0][0], 0), cap_depth * .72, 2 * butt_radius,
-                               facecolor=color, edgecolor=color, alpha=.18, linewidth=.9, zorder=3))
+                               facecolor="#F8F6F0", edgecolor=color, linewidth=.9, zorder=3))
         axis.add_patch(Ellipse((profile[-1][0], 0), cap_depth * .72, 2 * tip_radius,
-                               facecolor=color, edgecolor=color, alpha=.18, linewidth=.9, zorder=3))
+                               facecolor="#F8F6F0", edgecolor=color, linewidth=.9, zorder=3))
         axis.text(x + visual_length / 2, -max(butt_radius, tip_radius) - .16, f"{length:.2f} m", ha="center", va="top", fontsize=7.5, color=INK)
         axis.text(x + visual_length / 2, max(butt_radius, tip_radius) + .19, log["id"].replace("sampled_", ""), ha="center", va="bottom", fontsize=7, color=MUTED)
         x += visual_length + cut_gap
