@@ -34,17 +34,17 @@ COLORS = (
 INK = "#332288"
 MUTED = "#667075"
 
-# These are the NDS strength/stiffness properties retained by the workflow's
-# material record. They are all reported in MPa after conversion by
-# ``material_for_species``. Specific gravity is intentionally excluded because
-# it is a physical property rather than a mechanical design property.
+# These are the NDS strength/stiffness properties plus the tabulated
+# oven-dry specific gravity. Strength and stiffness are reported in MPa after
+# conversion by ``material_for_species``; specific gravity is dimensionless.
 PROPERTIES = (
-    ("Fb_bending", "Fb\nbending"),
-    ("Ft_tension_parallel", "Ft\ntension ∥"),
-    ("Fv_shear_parallel", "Fv\nshear ∥"),
-    ("Fc_compression_perpendicular", "Fc⊥\ncompression"),
-    ("Fc_compression_parallel", "Fc\ncompression ∥"),
-    ("E", "E\nstiffness"),
+    ("Fb_bending", "Fb\nbending", " MPa"),
+    ("Ft_tension_parallel", "Ft\ntension ∥", " MPa"),
+    ("Fv_shear_parallel", "Fv\nshear ∥", " MPa"),
+    ("Fc_compression_perpendicular", "Fc⊥\ncompression", " MPa"),
+    ("Fc_compression_parallel", "Fc\ncompression ∥", " MPa"),
+    ("E", "E\nstiffness", " MPa"),
+    ("specific_gravity_oven_dry", "G\nspecific gravity", ""),
 )
 
 
@@ -67,11 +67,16 @@ def render(output: Path) -> None:
     """Write a small-multiple normalized mechanical-property radar chart."""
     groups = group_material_records()
     group_names = sorted(groups)
-    keys = [key for key, _ in PROPERTIES]
-    labels = [label for _, label in PROPERTIES]
+    keys = [key for key, _, _ in PROPERTIES]
+    labels = [label for _, label, _ in PROPERTIES]
+    units = [unit for _, _, unit in PROPERTIES]
     raw = {
         group: [
-            float(groups[group]["material"]["clear_wood_screening_values_MPa"][key])
+            float(
+                groups[group]["material"]["specific_gravity_oven_dry"]
+                if key == "specific_gravity_oven_dry"
+                else groups[group]["material"]["clear_wood_screening_values_MPa"][key]
+            )
             for key in keys
         ]
         for group in group_names
@@ -117,8 +122,8 @@ def render(output: Path) -> None:
         axis.remove()
 
     maximum_text = "  |  ".join(
-        f"{label.replace(chr(10), ' ')} max: {value:.2f} MPa"
-        for label, value in zip(labels, maximums)
+        f"{label.replace(chr(10), ' ')} max: {value:.2f}{unit}"
+        for label, value, unit in zip(labels, maximums, units)
     )
     figure.suptitle(
         "NDS NO. 2 MECHANICAL PROPERTIES BY SPECIES GROUP",

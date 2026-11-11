@@ -120,6 +120,7 @@ def material_for_species(species_name: str) -> dict[str, Any]:
         "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
         "nds_species_group": group,
         "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+        "specific_gravity_oven_dry": sg,
         "clear_wood_screening_values_MPa": values,
         "karamba_material": {
             "E_kN_cm2": e * PSI_TO_KN_CM2,
