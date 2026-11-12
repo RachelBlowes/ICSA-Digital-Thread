@@ -35,6 +35,7 @@ TYPE_COLORS = (
     "#CC6677",  # rose
     "#882255",  # wine
     "#AA4499",  # purple
+    "#000000",  # black
 )
 
 
@@ -474,6 +475,9 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
     """Sweep the taper-model profile into capped volumes at retained log cuts."""
     logs = inventory["logs"]
     total = sum(float(log["length_m"]) for log in logs)
+    diameter_factor = float(
+        inventory.get("milling", {}).get("outside_bark_diameter_factor", 1.0)
+    )
     stations = sorted(
         inventory["tree"].get("stem_stations", []),
         key=lambda station: float(station["height_m"]),
@@ -488,16 +492,16 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
         if not stations:
             raise ValueError("Tree taper model has no stem stations to sweep")
         if height_m <= float(stations[0]["height_m"]):
-            return float(stations[0]["radius_m"])
+            return diameter_factor * float(stations[0]["radius_m"])
         for lower, upper in zip(stations, stations[1:]):
             lower_height = float(lower["height_m"])
             upper_height = float(upper["height_m"])
             if lower_height <= height_m <= upper_height:
                 fraction = (height_m - lower_height) / max(upper_height - lower_height, 1e-12)
-                return float(lower["radius_m"]) + fraction * (
+                return diameter_factor * (float(lower["radius_m"]) + fraction * (
                     float(upper["radius_m"]) - float(lower["radius_m"])
-                )
-        return float(stations[-1]["radius_m"])
+                ))
+        return diameter_factor * float(stations[-1]["radius_m"])
 
     x = 0.0
     for index, log in enumerate(logs):
@@ -543,7 +547,9 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
             axis.text(x - cut_gap / 2, .04, f"{end:.2f} m cut", color=MUTED, fontsize=5.8, ha="center", va="bottom", rotation=90)
     species = inventory["source"]["tree_species"]
     axis.set_xlim(-.1, x - cut_gap + cap_depth + .15)
-    maximum_radius = max(float(station["radius_m"]) for station in stations) * radius_scale
+    maximum_radius = diameter_factor * max(
+        float(station["radius_m"]) for station in stations
+    ) * radius_scale
     axis.set_ylim(-maximum_radius - .42, maximum_radius + .60)
     axis.axis("off")
     axis.set_title("Taper-model stem segmented into capped logs", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
@@ -899,8 +905,15 @@ def render_summary(
         return
 
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure = plt.figure(figsize=(17, 22), facecolor="white")
-    grid = figure.add_gridspec(28, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.05, wspace=.92)
+    # Each topology consumes an 11-row card (geometry, schedule, metadata).
+    # Six default topologies are arranged as a compact 3 × 2 grid.
+    topology_columns = 3
+    topology_card_rows = ceil(len(models) / topology_columns)
+    grid_rows = 6 + topology_card_rows * 11
+    figure = plt.figure(
+        figsize=(17, max(22, 6 + topology_card_rows * 8)), facecolor="white"
+    )
+    grid = figure.add_gridspec(grid_rows, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.05, wspace=.92)
     figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / topology capacity summary", ha="center", fontsize=18, color=INK, fontweight="bold")
     figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m", ha="center", fontsize=9.5, color=MUTED)
     figure.text(.5, .920, "Each topology is independently sized, stock-screened, and optimized against the same slab inventory. Profiles use actual in-plane board depth relative to span. Capacity colours: teal = validated, rose = infeasible, olive = unchecked; mass is rose.", ha="center", fontsize=8.2, color=MUTED)
@@ -911,7 +924,7 @@ def render_summary(
     draw_mass_comparison(mass_axis, reports, analysis_results, validation_reports)
 
     for index, name in enumerate(sorted(models)):
-        row, column = divmod(index, 3)
+        row, column = divmod(index, topology_columns)
         topology_axis = figure.add_subplot(
             grid[6 + row * 11:11 + row * 11, column * 4:(column + 1) * 4]
         )

@@ -16,12 +16,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .topologies import TOPOLOGY_FACTORIES, make_king_post, make_topology
-
-
-# Compatibility name for the existing evaluator script. New code should use
-# make_topology("king_post", ...) or one of the named factory functions.
-make_king_post_truss = make_king_post
+from .topologies import TOPOLOGY_FACTORIES, make_topology
 
 
 def validate_model(model: dict[str, Any]) -> None:
@@ -48,7 +43,7 @@ def validate_model(model: dict[str, Any]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export a Karamba-ready reference truss model.")
-    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="king_post")
+    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="howe")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--span", type=float, default=8.0, help="Span in metres")
     parser.add_argument(

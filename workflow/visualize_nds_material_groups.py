@@ -29,7 +29,7 @@ DEFAULT_OUTPUT = Path("outputs/visualizations/nds_group_mechanical_properties.sv
 # Paul Tol's muted qualitative palette; one restrained colour per group panel.
 COLORS = (
     "#332288", "#88CCEE", "#44AA99", "#117733", "#999933",
-    "#DDCC77", "#CC6677", "#882255", "#AA4499", "#4477AA",
+    "#DDCC77", "#CC6677", "#882255", "#AA4499", "#000000",
 )
 INK = "#332288"
 MUTED = "#667075"

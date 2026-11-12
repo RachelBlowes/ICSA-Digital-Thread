@@ -23,6 +23,9 @@ from .nds_materials import material_for_species as nds_material_for_species
 
 
 PSI_TO_KN_PER_CM2 = 0.000689475729
+# The Larsen taper data are outside-bark diameters.  The inventory reduces
+# every logged-stem diameter uniformly before sawing to represent bark removal.
+USABLE_WOOD_DIAMETER_FACTOR = 0.90
 
 # Provisional material record for the first assignment experiments.
 # Fb, Ft, Fv, Fc and E are the unadjusted reference values for SPF No. 1,
@@ -61,8 +64,8 @@ SPF_NO1_PROVISIONAL = {
 }
 
 
-def diameter_at_height_cm(tree: dict[str, Any], height_m: float) -> float:
-    """Evaluate the selected generated tree's exact Larsen simple-taper profile."""
+def outside_bark_diameter_at_height_cm(tree: dict[str, Any], height_m: float) -> float:
+    """Evaluate the selected tree's outside-bark Larsen taper diameter."""
     species = tree["species"]
     dimensions = tree["sampled_dimensions"]
     return taper_diameter_cm(
@@ -72,6 +75,13 @@ def diameter_at_height_cm(tree: dict[str, Any], height_m: float) -> float:
         crown_base_m=float(dimensions["crown_base_m"]),
         stump_taper_rate=float(species["stump_taper_rate"]),
         stem_taper_rate=float(species["stem_taper_rate"]),
+    )
+
+
+def diameter_at_height_cm(tree: dict[str, Any], height_m: float) -> float:
+    """Return the usable wood diameter after the uniform bark allowance."""
+    return USABLE_WOOD_DIAMETER_FACTOR * outside_bark_diameter_at_height_cm(
+        tree, height_m
     )
 
 
@@ -155,7 +165,7 @@ def make_tree_board_inventory(
     material: dict[str, Any] | None = None,
     material_source: str = "nds",
 ) -> dict[str, Any]:
-    """Saw the below-crown stem into physical slabs in metric units."""
+    """Saw the bark-reduced below-crown stem into physical slabs in metric units."""
     if min(log_length_m, kerf_mm, thickness_mm) <= 0:
         raise ValueError("log length, kerf, and thickness must be positive")
 
@@ -180,8 +190,10 @@ def make_tree_board_inventory(
     while start_m < usable_height - 1e-9:
         end_m = min(start_m + log_length_m, usable_height)
         length_m = end_m - start_m
-        butt_diameter_cm = diameter_at_height_cm(tree, start_m)
-        tip_diameter_cm = diameter_at_height_cm(tree, end_m)
+        butt_diameter_outside_bark_cm = outside_bark_diameter_at_height_cm(tree, start_m)
+        tip_diameter_outside_bark_cm = outside_bark_diameter_at_height_cm(tree, end_m)
+        butt_diameter_cm = USABLE_WOOD_DIAMETER_FACTOR * butt_diameter_outside_bark_cm
+        tip_diameter_cm = USABLE_WOOD_DIAMETER_FACTOR * tip_diameter_outside_bark_cm
         raw_boards = profile_sawn_boards(
             tree,
             start_height_m=start_m,
@@ -197,6 +209,8 @@ def make_tree_board_inventory(
             "length_m": length_m,
             "butt_diameter_cm": butt_diameter_cm,
             "tip_diameter_cm": tip_diameter_cm,
+            "butt_diameter_outside_bark_cm": butt_diameter_outside_bark_cm,
+            "tip_diameter_outside_bark_cm": tip_diameter_outside_bark_cm,
             "slab_count": len(raw_boards),
             "board_count": len(raw_boards),
             "profile_station_count": 100,
@@ -247,7 +261,7 @@ def make_tree_board_inventory(
             "tree_model": "outputs/trees/generated_trees.json",
             "tree_species": species_name,
             "tree_scenario": scenario,
-            "logging_geometry": "tree_taper.py Larsen simple-taper profile; 100-station conservative parallel-saw evaluation per log",
+            "logging_geometry": "tree_taper.py outside-bark Larsen simple-taper profile; 100-station conservative parallel-saw evaluation per log",
         },
         "units": {
             "length": "m",
@@ -262,7 +276,9 @@ def make_tree_board_inventory(
             "slab_thickness_mm": thickness_mm,
             "board_thickness_mm": thickness_mm,
             "usable_stem_limit": "ground to crown-base height",
-            "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance",
+            "outside_bark_diameter_factor": USABLE_WOOD_DIAMETER_FACTOR,
+            "bark_allowance": "Every logged-stem outside-bark diameter is multiplied by 0.90 before calculating slab geometry.",
+            "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over bark-reduced taper profile, zero crosscut kerf and trim allowance",
         },
         "tree": tree,
         "material": material,

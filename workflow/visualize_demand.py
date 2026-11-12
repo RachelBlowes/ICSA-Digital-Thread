@@ -35,12 +35,28 @@ def svg_line(x1: float, y1: float, x2: float, y2: float, **attrs: Any) -> str:
 
 
 def load_inputs(model_dir: Path) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
-    """Load successful analysis results together with their corresponding models."""
+    """Load successful current-manifest analyses with their corresponding models."""
     result_path = model_dir / "analysis_results.json"
     results = json.loads(result_path.read_text(encoding="utf-8"))
 
+    manifest_path = model_dir / "manifest.json"
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        topology_names = [
+            str(entry["topology"])
+            for entry in manifest.get("models", [])
+            if "topology" in entry
+        ]
+    else:
+        # Retain support for a manually assembled directory without a manifest.
+        topology_names = sorted(results)
+
     data = []
-    for topology_name, entry in sorted(results.items()):
+    for topology_name in topology_names:
+        entry = results.get(topology_name)
+        if entry is None:
+            print(f"Skipping {topology_name}: no analysis result was found.")
+            continue
         if not entry.get("success"):
             print(f"Skipping {topology_name}: analysis was not successful.")
             continue

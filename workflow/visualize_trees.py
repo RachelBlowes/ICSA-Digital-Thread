@@ -54,8 +54,8 @@ def render(trees: dict[str, dict[str, Any]], *, columns: int) -> str:
     width = columns * cell_width
     height = header_height + rows * cell_height
 
-    # A single metres-to-pixels scale preserves each stem's real height-to-
-    # diameter proportion and makes all cells directly comparable.
+    # A single metres-to-pixels scale preserves whole-stem proportions and
+    # makes all cells directly comparable.
     maximum_height_m = max(
         bounds["maximum"]["sampled_dimensions"]["total_height_m"]
         for _, bounds in tree_items

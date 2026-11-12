@@ -9,7 +9,7 @@ Examples:
     python main.py
     python main.py --span 10 --rise-ratio 0.25 --top-chord-load 1.5 --bottom-chord-load 1.0
     python main.py --tree-species "White pine" --tree-seed 3
-    python main.py --topologies king_post howe fink --skip-analysis
+    python main.py --topologies howe fink fan --skip-analysis
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity
 PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
     "outputs/visualizations/production_capacity_selected_topology.svg"
 )
-TREE_SPECIES = "Red maple"
+TREE_SPECIES = "Loblolly pine"
 MATERIAL_SOURCE = "nds"
 TREE_SEED = 78
 TREE_STATIONS = 101

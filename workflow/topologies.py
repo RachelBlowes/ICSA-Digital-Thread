@@ -173,22 +173,6 @@ def _make_model(
     }
 
 
-def make_king_post(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
-    half = span_m / 2
-    return _make_model(
-        "king_post",
-        [("B0", 0, 0), ("B1", half, 0), ("B2", span_m, 0), ("T0", half, rise_m)],
-        [
-            ("BC0", "B0", "B1", "bottom_chord", "truss"),
-            ("BC1", "B1", "B2", "bottom_chord", "truss"),
-            ("TC0", "B0", "T0", "top_chord", "beam"),
-            ("TC1", "T0", "B2", "top_chord", "beam"),
-            ("KP0", "B1", "T0", "king_post", "truss"),
-        ],
-        span_m=span_m, rise_m=rise_m, uniform_load_kN_per_m=uniform_load_kN_per_m, bottom_chord_load_kN_per_m=bottom_chord_load_kN_per_m,
-    )
-
-
 def make_scissor(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_per_m: float = 1.0, bottom_chord_load_kN_per_m: float = 0.0) -> dict[str, Any]:
     """Make a symmetric scissor truss with crossed, raised tie members."""
     quarter = span_m / 4.0
@@ -349,7 +333,6 @@ def make_monopitch(*, span_m: float = 8.0, rise_m: float = 4.0, uniform_load_kN_
 
 
 TOPOLOGY_FACTORIES: dict[str, Callable[..., dict[str, Any]]] = {
-    "king_post": make_king_post,
     "scissor": make_scissor,
     "queen_post": make_queen_post,
     "howe": make_howe,
@@ -361,10 +344,11 @@ TOPOLOGY_FACTORIES: dict[str, Callable[..., dict[str, Any]]] = {
     "monopitch": make_monopitch,
 }
 
-# Topologies run by default in the single-tree and batch workflows. Pratt and
-# scissor replace the former monopitch and king-post alternatives; legacy
-# factories remain explicit opt-in command-line choices.
-DEFAULT_TOPOLOGIES = ("fan", "fink", "howe", "pratt", "queen_post", "scissor")
+# Topologies run by default in the single-tree and batch workflows. Legacy
+# monopitch remains an explicit opt-in command-line choice.
+DEFAULT_TOPOLOGIES = (
+    "fan", "fink", "howe", "pratt", "queen_post", "scissor",
+)
 
 
 def make_topology(name: str, **kwargs: Any) -> dict[str, Any]:

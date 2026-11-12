@@ -92,44 +92,45 @@ def sample_tree_dimensions(
     rng: random.Random | None = None,
     max_attempts: int = 10_000,
 ) -> dict[str, float]:
-    """Sample DBH, total height, and crown-base height from Table 2 ranges.
+    """Sample one crown-base height and interpolate the other dimensions.
 
-    Table 2 gives univariate ranges rather than joint observations. Values are
-    sampled uniformly and independently, then rejected when crown base is not
-    physically between breast height and total height.
+    Larsen's Table 2 reports marginal ranges, not joint tree measurements.
+    For this workflow, the sampled crown-base percentile is therefore the
+    single latent variable: a low crown base maps to the low DBH and height
+    bounds, and a high crown base maps to the high bounds. This is an explicit
+    modelling assumption, rather than an implied statistical fit.
     """
     parameters = SPECIES[species]
     rng = rng or random.Random()
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be positive")
 
-    for _ in range(max_attempts):
-        dbh_cm = rng.uniform(parameters.min_dbh_cm, parameters.max_dbh_cm)
-        total_height_m = rng.uniform(
-            parameters.min_height_m,
-            parameters.max_height_m,
-        )
-        crown_base_m = rng.uniform(
-            parameters.min_crown_base_m,
-            parameters.max_crown_base_m,
-        )
-        diameter_at_crown_base_cm = dbh_cm + parameters.stem_taper_rate * (
-            crown_base_m * 100.0 - BREAST_HEIGHT_M * 100.0
-        )
-        # Table 2 supplies independent univariate ranges.  Reject combinations
-        # that contradict the Table 1 taper equation by reaching zero diameter
-        # before the crown base.
-        if (
-            BREAST_HEIGHT_M < crown_base_m < total_height_m
-            and diameter_at_crown_base_cm > 0.0
-        ):
-            return {
-                "dbh_cm": dbh_cm,
-                "total_height_m": total_height_m,
-                "crown_base_m": crown_base_m,
-            }
-
-    raise RuntimeError(
-        f"Could not sample valid dimensions for {species!r} after {max_attempts} attempts."
+    crown_base_interpolation_fraction = rng.random()
+    crown_base_m = parameters.min_crown_base_m + crown_base_interpolation_fraction * (
+        parameters.max_crown_base_m - parameters.min_crown_base_m
     )
+    dbh_cm = parameters.min_dbh_cm + crown_base_interpolation_fraction * (
+        parameters.max_dbh_cm - parameters.min_dbh_cm
+    )
+    total_height_m = parameters.min_height_m + crown_base_interpolation_fraction * (
+        parameters.max_height_m - parameters.min_height_m
+    )
+    diameter_at_crown_base_cm = dbh_cm + parameters.stem_taper_rate * (
+        crown_base_m * 100.0 - BREAST_HEIGHT_M * 100.0
+    )
+    if not (
+        BREAST_HEIGHT_M < crown_base_m < total_height_m
+        and diameter_at_crown_base_cm > 0.0
+    ):
+        raise RuntimeError(
+            f"The interpolated Table 2 envelope is invalid for {species!r}."
+        )
+    return {
+        "dbh_cm": dbh_cm,
+        "total_height_m": total_height_m,
+        "crown_base_m": crown_base_m,
+        "crown_base_interpolation_fraction": crown_base_interpolation_fraction,
+    }
 
 
 def taper_diameter_cm(
@@ -219,12 +220,13 @@ def tree_geometry_from_dimensions(
     if not BREAST_HEIGHT_M < crown_base_m < total_height_m:
         raise ValueError("crown base must lie between breast height and total height")
 
-    # Include the two equation break points exactly as stations.
+    # Store the complete stem, including breast height and crown base exactly.
+    # The inventory stage separately limits sawing to ground through crown base.
     heights_m = {
         total_height_m * index / (stations - 1)
         for index in range(stations)
     }
-    heights_m.update((BREAST_HEIGHT_M, crown_base_m))
+    heights_m.update((BREAST_HEIGHT_M, crown_base_m, total_height_m))
 
     stem_stations = []
     for height_m in sorted(height for height in heights_m if height <= total_height_m):
@@ -243,20 +245,39 @@ def tree_geometry_from_dimensions(
                 "radius_m": diameter_cm / 200.0,
             }
         )
+    usable_stem_stations = [
+        station for station in stem_stations
+        if station["height_m"] <= crown_base_m + 1e-12
+    ]
+
+    sampled_dimensions = {
+        "dbh_cm": dbh_cm,
+        "total_height_m": total_height_m,
+        "crown_base_m": crown_base_m,
+    }
+    if "crown_base_interpolation_fraction" in dimensions:
+        sampled_dimensions["crown_base_interpolation_fraction"] = float(
+            dimensions["crown_base_interpolation_fraction"]
+        )
 
     return {
         "model_type": "axisymmetric_tree_stem_simple_taper",
         "source": "Larsen (2017), Tree_taper.pdf, Tables 1–2 and equations 2–4",
         "units": {"height": "m", "diameter": "cm", "radius": "m"},
         "species": asdict(parameters),
-        "sampled_dimensions": {
-            "dbh_cm": dbh_cm,
-            "total_height_m": total_height_m,
-            "crown_base_m": crown_base_m,
-        },
+        "sampled_dimensions": sampled_dimensions,
         "breast_height_m": BREAST_HEIGHT_M,
+        "stored_stem_extent": "ground through total tree height",
+        "usable_inventory_extent": "ground through crown base only",
+        "dimension_sampling": (
+            "DBH and total height linearly interpolated from the sampled "
+            "crown-base percentile within Table 2 ranges"
+            if "crown_base_interpolation_fraction" in dimensions
+            else "explicit dimensions"
+        ),
         "upper_stem_model": "cone_from_crown_base_to_zero_diameter_at_tree_top",
         "stem_stations": stem_stations,
+        "usable_stem_stations": usable_stem_stations,
     }
 
 

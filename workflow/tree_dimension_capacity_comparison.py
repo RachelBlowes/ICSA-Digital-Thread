@@ -53,6 +53,10 @@ SPECIES_COLORS = ("#332288", "#44AA99", "#CC6677")
 INK = "#332288"
 MUTED = "#667075"
 
+# Increment whenever the generated topology contract changes.  This keeps a
+# prior Karamba sizing/capacity result from being reused after a topology edit.
+STUDY_CACHE_VERSION = 2
+
 
 def _slug(value: str) -> str:
     return value.lower().replace(" ", "_").replace("-", "_")
@@ -60,6 +64,21 @@ def _slug(value: str) -> str:
 
 def _read_json(path: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def _study_manifest(*, species_names: list[str], topologies: list[str], stations: int) -> dict[str, Any]:
+    """Describe inputs that must match before a study cache can be reused."""
+    return {
+        "cache_version": STUDY_CACHE_VERSION,
+        "species": species_names,
+        "topologies": topologies,
+        "span_m": SPAN_M,
+        "rise_span_ratio": RISE_SPAN_RATIO,
+        "top_chord_load_kN_per_m": TOP_CHORD_LOAD_KN_PER_M,
+        "bottom_chord_load_kN_per_m": BOTTOM_CHORD_LOAD_KN_PER_M,
+        "stations": stations,
+        "material_source": "nds_no_2",
+    }
 
 
 def _records_for_case(
@@ -198,6 +217,17 @@ def run_study(
         raise ValueError("NDS material properties are unavailable for: " + ", ".join(unsupported))
     trees = extreme_tree_geometries(stations=stations)
     output_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = output_dir / "study_manifest.json"
+    manifest = _study_manifest(
+        species_names=species_names, topologies=topologies, stations=stations,
+    )
+    cache_is_current = reuse_existing and _read_json(manifest_path) == manifest
+    if reuse_existing and not cache_is_current:
+        print(
+            "Study cache does not match the current topology/configuration; "
+            "regenerating sizing and capacity results.",
+            flush=True,
+        )
     (output_dir / "tree_envelopes.json").write_text(json.dumps(
         {species: trees[species] for species in species_names}, indent=2
     ), encoding="utf-8")
@@ -207,7 +237,7 @@ def run_study(
         species_dir = output_dir / _slug(species)
         model_dir = species_dir / "reference_models"
         results_path = model_dir / "analysis_results.json"
-        if reuse_existing and results_path.is_file():
+        if cache_is_current and results_path.is_file():
             models = {
                 topology: json.loads((model_dir / f"{topology}.json").read_text(encoding="utf-8"))
                 for topology in topologies
@@ -229,7 +259,7 @@ def run_study(
         for envelope in ("minimum", "maximum"):
             case_dir = species_dir / envelope
             record_path = case_dir / "capacity_records.json"
-            if reuse_existing and record_path.is_file():
+            if cache_is_current and record_path.is_file():
                 records.extend(json.loads(record_path.read_text(encoding="utf-8")))
                 print(f"  {envelope}: reused capacity records.", flush=True)
                 continue
@@ -272,6 +302,7 @@ def run_study(
         writer = csv.DictWriter(handle, fieldnames=list(records[0]) if records else ["species", "tree_envelope", "topology"])
         writer.writeheader()
         writer.writerows(records)
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     render(records, plot_output, species_names=species_names, topologies=topologies)
     print(f"Wrote comparison data: {(output_dir / 'capacity_comparison.csv').resolve()}")
     print(f"Wrote comparison plot: {plot_output.resolve()}")

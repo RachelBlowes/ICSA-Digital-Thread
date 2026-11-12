@@ -49,7 +49,10 @@ DEFAULT_PLOT = Path("outputs/visualizations/tree_span_capacity.svg")
 DEFAULT_SPANS_M = (4.0, 5.0, 6.0, 7.0, 8.0)
 
 # Paul Tol muted palette.
-COLORS = ("#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#CC6677")
+COLORS = (
+    "#332288", "#88CCEE", "#44AA99", "#117733", "#999933",
+    "#DDCC77", "#CC6677", "#882255", "#AA4499", "#000000",
+)
 INK = "#332288"
 MUTED = "#667075"
 

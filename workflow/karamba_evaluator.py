@@ -116,7 +116,7 @@ if __name__ == "__main__":
     from .truss_geometry import TOPOLOGY_FACTORIES, make_topology
 
     parser = argparse.ArgumentParser(description="Evaluate one reference truss topology.")
-    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="king_post")
+    parser.add_argument("--topology", choices=sorted(TOPOLOGY_FACTORIES), default="howe")
     parser.add_argument("--span", type=float, default=8.0)
     parser.add_argument("--rise-ratio", type=float, default=0.5)
     parser.add_argument("--uniform-load", type=float, default=1.0, help="Top-chord load in kN/m")
