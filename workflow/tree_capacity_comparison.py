@@ -43,9 +43,9 @@ from workflow.tree_taper import comparison_tree_geometries
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_comparison")
 DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity.svg")
-INK = "#253c40"
-MUTED = "#65777a"
-COLORS = ("#247d83", "#ba6b34", "#6e9f6b", "#7f6aa2", "#5e9fb4", "#c47b9b")
+INK = "#000000"
+MUTED = "#000000"
+COLORS = ("#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499")
 
 
 def _slug(value: str) -> str:
@@ -108,14 +108,14 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
             if lookup[(name, topology)]["status"] == "structurally_infeasible"
         ]
         if invalid:
-            axis.scatter(np.zeros(len(invalid)), y[invalid] + offset, marker="x", s=22, linewidths=1.1, color="#b91c1c", zorder=4)
+            axis.scatter(np.zeros(len(invalid)), y[invalid] + offset, marker="x", s=22, linewidths=1.1, color="#CC6677", zorder=4)
 
     axis.set_yticks(y, species)
     axis.invert_yaxis()
     axis.set_xlabel("complete trusses from one sampled tree", color=INK)
     axis.set_title("STRUCTURALLY VALIDATED TRUSS PRODUCTION BY SAMPLED TREE", loc="left", color=INK, fontweight="bold", pad=16)
     axis.text(0, 1.01, "Bars use species-specific NDS material records for CSV-included species. Red × = a production plan existed, but its selected sections did not meet the Karamba sizing target; plotted capacity is zero.", transform=axis.transAxes, color=MUTED, fontsize=8.5, va="bottom")
-    axis.grid(axis="x", color="#dce9ec", linewidth=0.7)
+    axis.grid(axis="x", color="#88CCEE", linewidth=0.7)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
         spine.set_visible(False)

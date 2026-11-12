@@ -53,8 +53,8 @@ COLORS = (
     "#332288", "#88CCEE", "#44AA99", "#117733", "#999933",
     "#DDCC77", "#CC6677", "#882255", "#AA4499", "#000000",
 )
-INK = "#332288"
-MUTED = "#667075"
+INK = "#000000"
+MUTED = "#000000"
 
 
 def _span_slug(span_m: float) -> str:
@@ -134,7 +134,7 @@ def render(
     axis.set_ylabel("structurally validated complete trusses", color=INK)
     axis.set_ylim(bottom=0)
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
-    axis.grid(color="#D9E3E5", linewidth=.7)
+    axis.grid(color="#88CCEE", linewidth=.7)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
         spine.set_visible(False)

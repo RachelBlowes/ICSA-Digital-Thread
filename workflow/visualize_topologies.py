@@ -25,12 +25,12 @@ DEFAULT_FILES = [
     "fan.json",
 ]
 
-BEAM_COLOR = "#0072B2"
-TRUSS_COLOR = "#334155"
-LOAD_COLOR = "#E69F00"
-SUPPORT_COLOR = "#009E73"
-TEXT_COLOR = "#0f172a"
-BACKGROUND = "#f8fafc"
+BEAM_COLOR = "#44AA99"
+TRUSS_COLOR = "#332288"
+LOAD_COLOR = "#DDCC77"
+SUPPORT_COLOR = "#117733"
+TEXT_COLOR = "#000000"
+BACKGROUND = "#ffffff"
 
 
 def read_models(paths: list[Path]) -> list[dict[str, Any]]:
@@ -98,13 +98,13 @@ def render(models: list[dict[str, Any]], *, labels: bool, columns: int) -> str:
         geometry = model.get("geometry", {})
 
         parts.append(
-            f'<rect x="{origin_x + 6}" y="{origin_y + 6}" width="{cell_width - 12}" height="{cell_height - 12}" rx="10" fill="#ffffff" stroke="#cbd5e1"/>'
+            f'<rect x="{origin_x + 6}" y="{origin_y + 6}" width="{cell_width - 12}" height="{cell_height - 12}" rx="10" fill="#ffffff" stroke="#88CCEE"/>'
         )
         parts.append(
             f'<text x="{origin_x + cell_width / 2:.1f}" y="{origin_y + 29}" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="{TEXT_COLOR}">{topology_name}</text>'
         )
         parts.append(
-            f'<text x="{origin_x + cell_width / 2:.1f}" y="{origin_y + 47}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">span {geometry.get("span_m", "?")} m · rise {geometry.get("rise_m", "?")} m</text>'
+            f'<text x="{origin_x + cell_width / 2:.1f}" y="{origin_y + 47}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">span {geometry.get("span_m", "?")} m · rise {geometry.get("rise_m", "?")} m</text>'
         )
 
         for member in model["members"]:
@@ -123,7 +123,7 @@ def render(models: list[dict[str, Any]], *, labels: bool, columns: int) -> str:
                 label_x = (start[0] + end[0]) / 2
                 label_y = (start[1] + end[1]) / 2 - 7
                 parts.append(
-                    f'<text x="{label_x:.1f}" y="{label_y:.1f}" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#7c2d12">{html.escape(member["id"])}</text>'
+                    f'<text x="{label_x:.1f}" y="{label_y:.1f}" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#000000">{html.escape(member["id"])}</text>'
                 )
 
         for load in model.get("member_loads", []):

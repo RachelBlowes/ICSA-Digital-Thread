@@ -11,19 +11,19 @@ import argparse
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
 
 from .tree_taper import BREAST_HEIGHT_M, SPECIES, sample_tree_geometry
 
 
 DEFAULT_OUTPUT = Path("outputs/visualizations/correlated_tree_sampling_method.svg")
-INK = "#332288"
+INK = "#000000"
 TEAL = "#44AA99"
 ROSE = "#CC6677"
 CYAN = "#88CCEE"
 BARK = "#DDCC77"
-MUTED = "#667075"
-GRID = "#D9E3E5"
+MUTED = "#000000"
+GRID = "#88CCEE"
 
 
 def _arrow(axis: plt.Axes, start: tuple[float, float], end: tuple[float, float]) -> None:
@@ -98,14 +98,14 @@ def render(*, species: str, seed: int, output: Path) -> None:
     for (label, formula, color), y in zip(blocks, y_positions):
         equation_axis.add_patch(FancyBboxPatch(
             (.03, y - .075), .94, .13, boxstyle="round,pad=.018,rounding_size=.025",
-            linewidth=1.0, edgecolor=color, facecolor="#ffffff",
+        linewidth=1.0, edgecolor=color, facecolor="#FFFFFF",
         ))
         equation_axis.text(.08, y + .015, label, transform=equation_axis.transAxes, color=INK, fontsize=8.8, fontweight="bold")
         equation_axis.text(.08, y - .037, formula, transform=equation_axis.transAxes, color=MUTED, fontsize=7.9)
     for y in (.735, .535, .335):
         _arrow(equation_axis, (.5, y), (.5, y - .055))
 
-    stem_axis = figure.add_subplot(grid[0:8, 12:18])
+    stem_axis = figure.add_subplot(grid[0:8, 12:15])
     stem_axis.set_title("3. Retain full stem; saw 0.90D below crown", loc="left", color=INK, fontweight="bold", fontsize=11)
     stations = tree["stem_stations"]
     heights = [float(point["height_m"]) for point in stations]
@@ -133,11 +133,25 @@ def render(*, species: str, seed: int, output: Path) -> None:
     for spine in stem_axis.spines.values():
         spine.set_visible(False)
 
+    section_axis = figure.add_subplot(grid[0:8, 15:18])
+    section_axis.set_title("Bark allowance cross-section", loc="left", color=INK, fontweight="bold", fontsize=10)
+    section_axis.add_patch(Circle((0, 0), 1.0, facecolor=BARK, edgecolor=INK, alpha=.42, linewidth=1.35))
+    section_axis.add_patch(Circle((0, 0), .90, facecolor=TEAL, edgecolor=TEAL, alpha=.62, linewidth=1.25))
+    section_axis.add_patch(FancyArrowPatch((-1.0, .35), (1.0, .35), arrowstyle="<->", mutation_scale=12, linewidth=1.1, color=INK))
+    section_axis.add_patch(FancyArrowPatch((-.90, -.35), (.90, -.35), arrowstyle="<->", mutation_scale=12, linewidth=1.1, color=TEAL))
+    section_axis.text(0, .48, "outside-bark diameter D", ha="center", va="bottom", fontsize=7.4, color=INK, fontweight="bold")
+    section_axis.text(0, -.48, "usable wood diameter 0.90D", ha="center", va="top", fontsize=7.2, color=TEAL, fontweight="bold")
+    section_axis.text(0, -1.23, "bark removed radially\nusable wood area = 81% of outside-bark area", ha="center", va="top", fontsize=7.2, color=MUTED)
+    section_axis.set_aspect("equal")
+    section_axis.set_xlim(-1.35, 1.35)
+    section_axis.set_ylim(-1.72, 1.32)
+    section_axis.axis("off")
+
     note_axis = figure.add_subplot(grid[9:12, 0:18])
     note_axis.axis("off")
     note_axis.add_patch(FancyBboxPatch(
         (.01, .12), .98, .72, boxstyle="round,pad=.018,rounding_size=.025",
-        linewidth=1.0, edgecolor=GRID, facecolor="#F8FAFC",
+        linewidth=1.0, edgecolor=GRID, facecolor="#FFFFFF",
     ))
     note_axis.text(.04, .66, "Modelling scope", transform=note_axis.transAxes, color=INK, fontsize=10.5, fontweight="bold")
     note_axis.text(.04, .43, "Table 2 provides independent published ranges, not measured joint distributions. The shared percentile is a transparent correlation assumption that prevents independently sampled DBH and crown-base combinations.", transform=note_axis.transAxes, color=MUTED, fontsize=9)

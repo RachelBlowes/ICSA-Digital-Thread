@@ -14,17 +14,17 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
+from matplotlib.patches import Circle, Polygon, Rectangle
 
 
-# Paul Tol, Muted qualitative palette. Neutrals are intentionally restrained
-# so the lumber-board-type colours remain legible in dense cutting layouts.
-INK = "#332288"       # indigo
+# Paul Tol muted palette, with black used for neutral text and outlines.
+INK = "#000000"
 TEAL = "#44AA99"      # teal
 RUST = "#CC6677"      # rose
-MUTED = "#667075"
-PALE = "#E8EEF0"
-CREAM = "#F5F1E8"
+SAND = "#DDCC77"      # sand
+MUTED = "#000000"
+PALE = "#88CCEE"      # cyan
+CREAM = "#FFFFFF"
 TYPE_COLORS = (
     "#332288",  # indigo
     "#88CCEE",  # cyan
@@ -484,7 +484,6 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
     )
     axial_scale = .74
     radius_scale = 2.0
-    cap_depth = .16
     cut_gap = .14
 
     def radius_at(height_m: float) -> float:
@@ -533,20 +532,24 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
             + [(x_value, -radius) for x_value, radius in reversed(profile)],
             closed=True, facecolor=CREAM, edgecolor=color, linewidth=1.0,
         ))
-        # Do not draw an offset top face: it obscures the taper profile at this
-        # scale and adds a visually misleading planar surface.
-        # Elliptical cut faces explicitly cap every 6 m log segment.
-        axis.add_patch(Ellipse((profile[0][0], 0), cap_depth * .72, 2 * butt_radius,
-                               facecolor="#F8F6F0", edgecolor=color, linewidth=.9, zorder=3))
-        axis.add_patch(Ellipse((profile[-1][0], 0), cap_depth * .72, 2 * tip_radius,
-                               facecolor="#F8F6F0", edgecolor=color, linewidth=.9, zorder=3))
+        # Flat cut faces retain the prior faceted taper-profile representation.
+        # They mark the physical log cuts without making the segments read as
+        # rounded cylinders or ellipses.
+        axis.plot(
+            [profile[0][0], profile[0][0]], [-butt_radius, butt_radius],
+            color=color, linewidth=1.05, zorder=3,
+        )
+        axis.plot(
+            [profile[-1][0], profile[-1][0]], [-tip_radius, tip_radius],
+            color=color, linewidth=1.05, zorder=3,
+        )
         axis.text(x + visual_length / 2, -max(butt_radius, tip_radius) - .16, f"{length:.2f} m", ha="center", va="top", fontsize=7.5, color=INK)
         axis.text(x + visual_length / 2, max(butt_radius, tip_radius) + .19, log["id"].replace("sampled_", ""), ha="center", va="bottom", fontsize=7, color=MUTED)
         x += visual_length + cut_gap
         if index < len(logs) - 1:
             axis.text(x - cut_gap / 2, .04, f"{end:.2f} m cut", color=MUTED, fontsize=5.8, ha="center", va="bottom", rotation=90)
     species = inventory["source"]["tree_species"]
-    axis.set_xlim(-.1, x - cut_gap + cap_depth + .15)
+    axis.set_xlim(-.1, x - cut_gap + .15)
     maximum_radius = diameter_factor * max(
         float(station["radius_m"]) for station in stations
     ) * radius_scale
@@ -648,7 +651,7 @@ def draw_inventory_grid(axis: Any, inventory: dict[str, Any], report: dict[str, 
             selected = slab["id"] in selected_ids
             axis.add_patch(Rectangle(
                 (x0, y0), float(slab["length_m"]), float(slab["width_m"]),
-                facecolor="#E6F2EC" if selected else CREAM,
+                facecolor="#FFFFFF" if selected else CREAM,
                 edgecolor=TEAL if selected else "#999933",
                 linewidth=1.0 if selected else .55,
             ))
@@ -747,7 +750,7 @@ def draw_solver_summary(axis: Any, report: dict[str, Any], validation: dict[str,
     method = (validation or {}).get("validation_method", "")
     audit = "Selected-section equivalence: passed" if method == "selected_section_equivalence_to_karamba_sizing" else "Selected-stock check: " + str((validation or {}).get("status", "not run"))
     axis.text(.5, .76, f"Maximum complete trusses: {capacity}", ha="center", color=INK, fontsize=20, fontweight="bold")
-    axis.text(.5, .48, f"TOTAL OPTIMIZATION WALL TIME: {elapsed:.2f} s", ha="center", color="#117733", fontsize=13, fontweight="bold", bbox={"boxstyle": "round,pad=.45", "facecolor": "#E6F2EC", "edgecolor": TEAL})
+    axis.text(.5, .48, f"TOTAL OPTIMIZATION WALL TIME: {elapsed:.2f} s", ha="center", color="#117733", fontsize=13, fontweight="bold", bbox={"boxstyle": "round,pad=.45", "facecolor": "#FFFFFF", "edgecolor": TEAL})
     axis.text(.5, .23, f"LP {lp:.2f} s  |  pricing {pricing:.2f} s  |  integer master {integer:.2f} s  |  {summary.get('generated_patterns', 0)} generated columns", ha="center", color=INK, fontsize=8.5)
     slab_count = summary.get("physical_slabs", summary.get("physical_boards", 0))
     axis.text(.5, .06, f"{slab_count} physical slabs  |  area bound {summary.get('area_upper_bound_trusses', 0)} trusses  |  {audit}", ha="center", color=MUTED, fontsize=8)
@@ -884,6 +887,232 @@ def draw_log_cross_sections(axis: Any, inventory: dict[str, Any]) -> None:
             f"Ø {float(log['butt_diameter_cm']) * 10:.0f} → {float(log['tip_diameter_cm']) * 10:.0f} mm",
             fontsize=6.3, color=INK, pad=2,
         )
+def draw_log_volume_cross_section_stack(axis: Any, inventory: dict[str, Any]) -> None:
+    """Stack logs with identically scaled butt/tip slices and milling data."""
+    logs = inventory["logs"]
+    diameter_factor = float(inventory.get("milling", {}).get("outside_bark_diameter_factor", 1.0))
+    stations = sorted(inventory["tree"].get("stem_stations", []), key=lambda station: float(station["height_m"]))
+    boards_by_log: dict[str, list[dict[str, Any]]] = {}
+    for slab in inventory["boards"]:
+        boards_by_log.setdefault(str(slab["source_log_id"]), []).append(slab)
+
+    def radius_at(height_m: float) -> float:
+        if height_m <= float(stations[0]["height_m"]):
+            return diameter_factor * float(stations[0]["radius_m"])
+        for lower, upper in zip(stations, stations[1:]):
+            lower_height = float(lower["height_m"])
+            upper_height = float(upper["height_m"])
+            if lower_height <= height_m <= upper_height:
+                fraction = (height_m - lower_height) / max(upper_height - lower_height, 1e-12)
+                return diameter_factor * (
+                    float(lower["radius_m"]) + fraction * (float(upper["radius_m"]) - float(lower["radius_m"]))
+                )
+        return diameter_factor * float(stations[-1]["radius_m"])
+
+    axial_scale = 1.25
+    shared_visual_length = max(float(log["length_m"]) for log in logs) * axial_scale
+    shared_radius = max(float(log["butt_diameter_cm"]) / 200.0 for log in logs)
+
+    axis.axis("off")
+    axis.set_title("Capped logs, saw bands, and matched-end slicing", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(
+        .99, 1.015, "black = log outline  |  teal = full-length slab  |  sand = taper-limited slab",
+        transform=axis.transAxes, ha="right", va="bottom", color=MUTED, fontsize=6.1,
+    )
+    row_height = .88 / max(len(logs), 1)
+    for index, log in enumerate(logs):
+        y0 = .04 + (len(logs) - index - 1) * row_height
+        volume_axis = axis.inset_axes((.02, y0, .44, row_height - .035))
+        butt_axis = axis.inset_axes((.51, y0, .22, row_height - .035))
+        tip_axis = axis.inset_axes((.77, y0, .22, row_height - .035))
+        start = float(log["start_height_m"])
+        end = float(log["end_height_m"])
+        length = float(log["length_m"])
+        segment_stations = [
+            (start, radius_at(start)),
+            *[
+                (float(station["height_m"]), radius_at(float(station["height_m"])))
+                for station in stations
+                if start < float(station["height_m"]) < end
+            ],
+            (end, radius_at(end)),
+        ]
+        profile = [((height - start) * axial_scale, radius) for height, radius in segment_stations]
+        volume_axis.add_patch(Polygon(
+            [(x_value, radius) for x_value, radius in profile]
+            + [(x_value, -radius) for x_value, radius in reversed(profile)],
+            closed=True, facecolor=CREAM, edgecolor=INK, linewidth=1.1,
+        ))
+        slabs = boards_by_log.get(str(log["id"]), [])
+        for slab in sorted(slabs, key=lambda item: float(item["saw_band"]["lower_y_m"])):
+            band = slab["saw_band"]
+            segment_start = float(band.get("segment_start_height_m", start))
+            segment_end = float(band.get("segment_end_height_m", end))
+            is_core = band.get("milling_role") == "full_length_core"
+            volume_axis.add_patch(Rectangle(
+                ((segment_start - start) * axial_scale, float(band["lower_y_m"])),
+                (segment_end - segment_start) * axial_scale,
+                float(band["upper_y_m"]) - float(band["lower_y_m"]),
+                facecolor=TEAL if is_core else SAND,
+                edgecolor="#FFFFFF", linewidth=.25, alpha=.84, zorder=2,
+            ))
+        volume_axis.plot([profile[0][0], profile[0][0]], [-profile[0][1], profile[0][1]], color=INK, linewidth=1.15, zorder=3)
+        volume_axis.plot([profile[-1][0], profile[-1][0]], [-profile[-1][1], profile[-1][1]], color=INK, linewidth=1.15, zorder=3)
+        maximum_radius = max(radius for _, radius in profile)
+        volume_axis.set_xlim(-.04 * shared_visual_length, shared_visual_length * 1.04)
+        volume_axis.set_ylim(-shared_radius * 1.60, shared_radius * 1.95)
+        volume_axis.axis("off")
+        core_count = sum(slab["saw_band"].get("milling_role") == "full_length_core" for slab in slabs)
+        taper_count = len(slabs) - core_count
+        volume_axis.text(length * axial_scale / 2, shared_radius * 1.52, f"{str(log['id']).replace('sampled_', '').replace('_', ' ').title()}  |  {length:.2f} m", ha="center", va="bottom", color=INK, fontsize=7.1, fontweight="bold")
+        volume_axis.text(length * axial_scale / 2, -shared_radius * 1.28, f"{core_count} full-length slabs  |  {taper_count} taper-limited top/bottom slabs", ha="center", va="top", color=MUTED, fontsize=5.9)
+
+        for slice_axis, end_name, radius in (
+            (butt_axis, "Butt", float(log["butt_diameter_cm"]) / 200.0),
+            (tip_axis, "Tip", float(log["tip_diameter_cm"]) / 200.0),
+        ):
+            slice_axis.add_patch(Circle((0, 0), radius, facecolor=CREAM, edgecolor=INK, linewidth=1.0))
+            if end_name == "Butt":
+                # The current horizontal-slab strategy starts every retained
+                # rectangle at the butt, including the short outer slabs.
+                visible_slabs = slabs
+            else:
+                visible_slabs = [
+                    slab for slab in slabs
+                    if slab["saw_band"].get("milling_role") == "full_length_core"
+                ]
+            for slab in visible_slabs:
+                band = slab["saw_band"]
+                is_core = band.get("milling_role") == "full_length_core"
+                slice_axis.add_patch(Rectangle(
+                    (-float(slab["width_m"]) / 2, float(band["lower_y_m"])),
+                    float(slab["width_m"]),
+                    float(band["upper_y_m"]) - float(band["lower_y_m"]),
+                    facecolor=TEAL if is_core else SAND,
+                    edgecolor=TEAL if is_core else SAND,
+                    alpha=1.0, linewidth=.8, zorder=3,
+                ))
+            slice_axis.set_aspect("equal")
+            slice_axis.set_xlim(-shared_radius * 1.18, shared_radius * 1.18)
+            slice_axis.set_ylim(-shared_radius * 1.18, shared_radius * 1.18)
+            slice_axis.axis("off")
+            taper_visible = sum(
+                slab["saw_band"].get("milling_role") != "full_length_core"
+                for slab in visible_slabs
+            )
+            detail = f"\n{taper_visible} taper slab{'s' if taper_visible != 1 else ''}" if taper_visible else ""
+            slice_axis.set_title(
+                f"{end_name}\nØ {2 * radius * 1000:.0f} mm{detail}",
+                color=SAND if taper_visible else MUTED, fontsize=5.8, pad=1,
+            )
+
+
+def draw_registered_log_volume_cross_section_stack(axis: Any, inventory: dict[str, Any]) -> None:
+    """Draw log elevations and end slices in one shared, registered scale."""
+    logs = inventory["logs"]
+    diameter_factor = float(inventory.get("milling", {}).get("outside_bark_diameter_factor", 1.0))
+    stations = sorted(inventory["tree"].get("stem_stations", []), key=lambda station: float(station["height_m"]))
+    boards_by_log: dict[str, list[dict[str, Any]]] = {}
+    for slab in inventory["boards"]:
+        boards_by_log.setdefault(str(slab["source_log_id"]), []).append(slab)
+
+    def radius_at(height_m: float) -> float:
+        if height_m <= float(stations[0]["height_m"]):
+            return diameter_factor * float(stations[0]["radius_m"])
+        for lower, upper in zip(stations, stations[1:]):
+            lower_height = float(lower["height_m"])
+            upper_height = float(upper["height_m"])
+            if lower_height <= height_m <= upper_height:
+                fraction = (height_m - lower_height) / max(upper_height - lower_height, 1e-12)
+                return diameter_factor * (
+                    float(lower["radius_m"]) + fraction * (float(upper["radius_m"]) - float(lower["radius_m"]))
+                )
+        return diameter_factor * float(stations[-1]["radius_m"])
+
+    axial_scale = 1.25
+    shared_length = max(float(log["length_m"]) for log in logs) * axial_scale
+    shared_radius = max(float(log["butt_diameter_cm"]) / 200.0 for log in logs)
+    # Keep the log elevation close to the left edge, then reserve a clearly
+    # legible gap before the two registered end sections.
+    butt_x = shared_length + 1.85 * shared_radius
+    tip_x = butt_x + 3.45 * shared_radius
+    row_step = 3.70 * shared_radius
+
+    axis.axis("off")
+    axis.set_aspect("equal", adjustable="box")
+    axis.set_title("Capped logs, registered saw bands, and matched-end slicing", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
+    axis.text(
+        .99, 1.015, "black = log / slab outlines  |  teal = full-length slab  |  sand = taper-limited slab",
+        transform=axis.transAxes, ha="right", va="bottom", color=INK, fontsize=6.1,
+    )
+
+    for index, log in enumerate(logs):
+        start = float(log["start_height_m"])
+        end = float(log["end_height_m"])
+        length = float(log["length_m"])
+        y_center = (len(logs) - index - 1) * row_step
+        segment_stations = [
+            (start, radius_at(start)),
+            *[
+                (float(station["height_m"]), radius_at(float(station["height_m"])))
+                for station in stations
+                if start < float(station["height_m"]) < end
+            ],
+            (end, radius_at(end)),
+        ]
+        profile = [((height - start) * axial_scale, radius) for height, radius in segment_stations]
+        axis.add_patch(Polygon(
+            [(x_value, y_center + radius) for x_value, radius in profile]
+            + [(x_value, y_center - radius) for x_value, radius in reversed(profile)],
+            closed=True, facecolor=CREAM, edgecolor=INK, linewidth=1.1, zorder=1,
+        ))
+        slabs = boards_by_log.get(str(log["id"]), [])
+        for slab in sorted(slabs, key=lambda item: float(item["saw_band"]["lower_y_m"])):
+            band = slab["saw_band"]
+            segment_start = float(band.get("segment_start_height_m", start))
+            segment_end = float(band.get("segment_end_height_m", end))
+            is_core = band.get("milling_role") == "full_length_core"
+            axis.add_patch(Rectangle(
+                ((segment_start - start) * axial_scale, y_center + float(band["lower_y_m"])),
+                (segment_end - segment_start) * axial_scale,
+                float(band["upper_y_m"]) - float(band["lower_y_m"]),
+                facecolor=TEAL if is_core else SAND,
+                edgecolor="#FFFFFF", linewidth=.25, alpha=.86, zorder=2,
+            ))
+        axis.plot([profile[0][0], profile[0][0]], [y_center - profile[0][1], y_center + profile[0][1]], color=INK, linewidth=1.15, zorder=3)
+        axis.plot([profile[-1][0], profile[-1][0]], [y_center - profile[-1][1], y_center + profile[-1][1]], color=INK, linewidth=1.15, zorder=3)
+
+        core_count = sum(slab["saw_band"].get("milling_role") == "full_length_core" for slab in slabs)
+        taper_count = len(slabs) - core_count
+        axis.text(length * axial_scale / 2, y_center + shared_radius * 1.25, f"{str(log['id']).replace('sampled_', '').replace('_', ' ').title()}  |  {length:.2f} m", ha="center", va="bottom", color=INK, fontsize=7.1, fontweight="bold")
+        axis.text(length * axial_scale / 2, y_center - shared_radius * 1.27, f"{core_count} full-length slabs  |  {taper_count} taper-limited top/bottom slabs", ha="center", va="top", color=INK, fontsize=5.9)
+
+        for section_x, end_name, radius, visible_slabs in (
+            (butt_x, "Butt", float(log["butt_diameter_cm"]) / 200.0, slabs),
+            (tip_x, "Tip", float(log["tip_diameter_cm"]) / 200.0, [
+                slab for slab in slabs if slab["saw_band"].get("milling_role") == "full_length_core"
+            ]),
+        ):
+            axis.add_patch(Circle((section_x, y_center), radius, facecolor=CREAM, edgecolor=INK, linewidth=1.0, zorder=1))
+            for slab in visible_slabs:
+                band = slab["saw_band"]
+                is_core = band.get("milling_role") == "full_length_core"
+                axis.add_patch(Rectangle(
+                    (section_x - float(slab["width_m"]) / 2, y_center + float(band["lower_y_m"])),
+                    float(slab["width_m"]),
+                    float(band["upper_y_m"]) - float(band["lower_y_m"]),
+                    facecolor=TEAL if is_core else SAND,
+                    edgecolor=TEAL if is_core else SAND, linewidth=.35,
+                    alpha=1.0, zorder=3,
+                ))
+            taper_visible = sum(slab["saw_band"].get("milling_role") != "full_length_core" for slab in visible_slabs)
+            detail = f"\n{taper_visible} taper slab{'s' if taper_visible != 1 else ''}" if taper_visible else ""
+            axis.text(section_x, y_center + shared_radius * 1.27, f"{end_name}\nØ {2 * radius * 1000:.0f} mm{detail}", ha="center", va="bottom", color=INK, fontsize=5.8)
+
+    axis.set_xlim(-.02 * shared_length, tip_x + 1.35 * shared_radius)
+    axis.set_ylim(-1.70 * shared_radius, (len(logs) - 1) * row_step + 1.80 * shared_radius)
+
+
 def render_summary(
     inventory: dict[str, Any],
     reports: dict[str, dict[str, Any]],
@@ -979,19 +1208,17 @@ def render_selected_topology(
     # Row 1: truss and its required lumber-board schedule.
     truss_axis = figure.add_subplot(grid[0:7, 0:5])
     schedule_axis = figure.add_subplot(grid[0:7, 5:12])
-    # Row 2: a compact stem view over its log slices, beside the inventory.
-    # The stem uses half of its former vertical allocation.
-    stem_axis = figure.add_subplot(grid[8:13, 0:3])
-    slicing_axis = figure.add_subplot(grid[13:21, 0:3])
-    inventory_axis = figure.add_subplot(grid[8:21, 3:12])
+    # Row 2: each capped log sits next to its own butt-end slicing section;
+    # pairs are stacked vertically beside the slab inventory.
+    log_stack_axis = figure.add_subplot(grid[8:21, 0:7])
+    inventory_axis = figure.add_subplot(grid[8:21, 7:12])
     # Row 3: full-width enlarged cutting plan.
     cutting_plan_axis = figure.add_subplot(grid[22:52, 0:12])
     summary_axis = figure.add_subplot(grid[54:56, 0:12])
 
     draw_primary_truss(truss_axis, models[topology], primary)
     draw_blank_schedule(schedule_axis, primary)
-    draw_log_schematic(stem_axis, inventory)
-    draw_log_cross_sections(slicing_axis, inventory)
+    draw_registered_log_volume_cross_section_stack(log_stack_axis, inventory)
     draw_inventory_grid(inventory_axis, inventory, primary)
     draw_cutting_layout_grid(cutting_plan_axis, inventory, primary, display_scale=15.0)
     draw_solver_summary(summary_axis, primary, validation_reports.get(topology))

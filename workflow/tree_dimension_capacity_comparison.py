@@ -50,8 +50,8 @@ DEFAULT_PLOT = Path("outputs/visualizations/tree_dimension_topology_capacity.svg
 
 # Paul Tol muted palette; the same species hue is retained for both envelopes.
 SPECIES_COLORS = ("#332288", "#44AA99", "#CC6677")
-INK = "#332288"
-MUTED = "#667075"
+INK = "#000000"
+MUTED = "#000000"
 
 # Increment whenever the generated topology contract changes.  This keeps a
 # prior Karamba sizing/capacity result from being reused after a topology edit.
@@ -162,7 +162,7 @@ def render(
     axis.set_ylabel("structurally validated complete trusses", color=INK)
     axis.set_ylim(bottom=0)
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
-    axis.grid(axis="y", color="#D9E3E5", linewidth=.7)
+    axis.grid(axis="y", color="#88CCEE", linewidth=.7)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
         spine.set_visible(False)
@@ -171,8 +171,8 @@ def render(
         for index, species in enumerate(species_names)
     ]
     envelope_handles = [
-        Patch(facecolor="#80939A", alpha=.48, hatch="//", label="minimum dimensions"),
-        Patch(facecolor="#80939A", label="maximum dimensions"),
+        Patch(facecolor="#88CCEE", alpha=.48, hatch="//", label="minimum dimensions"),
+        Patch(facecolor="#88CCEE", label="maximum dimensions"),
     ]
     species_legend = axis.legend(
         handles=species_handles, title="species", frameon=False, ncols=3,

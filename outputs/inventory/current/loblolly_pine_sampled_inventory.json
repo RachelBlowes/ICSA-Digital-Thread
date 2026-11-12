@@ -9,7 +9,7 @@
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Loblolly pine",
     "tree_scenario": "sampled",
-    "logging_geometry": "tree_taper.py Larsen simple-taper profile; 100-station conservative parallel-saw evaluation per log"
+    "logging_geometry": "tree_taper.py outside-bark Larsen simple-taper profile; 100-station conservative parallel-saw evaluation per log"
   },
   "units": {
     "length": "m",
@@ -24,7 +24,11 @@
     "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "outside_bark_diameter_factor": 0.9,
+    "bark_allowance": "Every logged-stem outside-bark diameter is multiplied by 0.90 before calculating slab geometry.",
+    "longitudinal_taper_strategy": "Each tip-reaching saw band yields one full-length horizontal slab at its tip width. Every viable non-tip-reaching horizontal band above or below that core yields one taper-limited slab, cut once at its full-thickness endpoint; no band is split into side flitches.",
+    "minimum_retained_longitudinal_segment_m": 0.3,
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width within each retained taper segment, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -943,36 +947,42 @@
       "start_height_m": 0.0,
       "end_height_m": 6.0,
       "length_m": 6.0,
-      "butt_diameter_cm": 77.78659193976667,
-      "tip_diameter_cm": 64.41679193976667,
+      "butt_diameter_cm": 70.00793274579,
+      "tip_diameter_cm": 57.97511274579,
+      "butt_diameter_outside_bark_cm": 77.78659193976667,
+      "tip_diameter_outside_bark_cm": 64.41679193976667,
       "slab_count": 15,
       "board_count": 15,
       "profile_station_count": 100,
-      "minimum_profile_diameter_cm": 64.41679193976667
+      "minimum_profile_diameter_cm": 57.97511274579
     },
     {
       "id": "log_02",
       "start_height_m": 6.0,
       "end_height_m": 12.0,
       "length_m": 6.0,
-      "butt_diameter_cm": 64.41679193976667,
-      "tip_diameter_cm": 55.89679193976667,
+      "butt_diameter_cm": 57.97511274579,
+      "tip_diameter_cm": 50.30711274579001,
+      "butt_diameter_outside_bark_cm": 64.41679193976667,
+      "tip_diameter_outside_bark_cm": 55.89679193976667,
       "slab_count": 13,
       "board_count": 13,
       "profile_station_count": 100,
-      "minimum_profile_diameter_cm": 55.89679193976667
+      "minimum_profile_diameter_cm": 50.30711274579001
     },
     {
       "id": "log_03",
       "start_height_m": 12.0,
       "end_height_m": 15.495969720089066,
       "length_m": 3.4959697200890663,
-      "butt_diameter_cm": 55.89679193976667,
-      "tip_diameter_cm": 50.9325149372402,
+      "butt_diameter_cm": 50.30711274579001,
+      "tip_diameter_cm": 45.83926344351618,
+      "butt_diameter_outside_bark_cm": 55.89679193976667,
+      "tip_diameter_outside_bark_cm": 50.9325149372402,
       "slab_count": 11,
       "board_count": 11,
       "profile_station_count": 100,
-      "minimum_profile_diameter_cm": 50.9325149372402
+      "minimum_profile_diameter_cm": 45.83926344351618
     }
   ],
   "boards": [
@@ -983,18 +993,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.188568040455213,
+      "width_m": 0.22714711045643143,
       "thickness_m": 0.0381,
-      "volume_m3": 0.043106654048061695,
+      "volume_m3": 0.05192582945034023,
       "status": "retained_stock",
       "saw_band": {
-        "id": 1,
-        "center_y_m": -0.288925,
-        "lower_y_m": -0.307975,
-        "upper_y_m": -0.269875,
+        "id": -6,
+        "center_y_m": -0.24764999999999998,
+        "lower_y_m": -0.2667,
+        "upper_y_m": -0.22859999999999997,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1004,18 +1018,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.36116028073574047,
+      "width_m": 0.3644799682955241,
       "thickness_m": 0.0381,
-      "volume_m3": 0.08256124017619026,
+      "volume_m3": 0.08332012075235681,
       "status": "retained_stock",
       "saw_band": {
-        "id": 2,
-        "center_y_m": -0.24764999999999998,
-        "lower_y_m": -0.2667,
-        "upper_y_m": -0.22859999999999997,
+        "id": -5,
+        "center_y_m": -0.206375,
+        "lower_y_m": -0.22542500000000001,
+        "upper_y_m": -0.187325,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1025,18 +1043,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.46009410546226176,
+      "width_m": 0.44773483200294595,
       "thickness_m": 0.0381,
-      "volume_m3": 0.10517751250867305,
+      "volume_m3": 0.10235218259587345,
       "status": "retained_stock",
       "saw_band": {
-        "id": 3,
-        "center_y_m": -0.206375,
-        "lower_y_m": -0.22542500000000001,
-        "upper_y_m": -0.187325,
+        "id": -4,
+        "center_y_m": -0.1651,
+        "lower_y_m": -0.18415,
+        "upper_y_m": -0.14604999999999999,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1046,18 +1068,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.528495428912227,
+      "width_m": 0.5044386060649069,
       "thickness_m": 0.0381,
-      "volume_m3": 0.12081405504933511,
+      "volume_m3": 0.11531466534643772,
       "status": "retained_stock",
       "saw_band": {
-        "id": 4,
-        "center_y_m": -0.1651,
-        "lower_y_m": -0.18415,
-        "upper_y_m": -0.14604999999999999,
+        "id": -3,
+        "center_y_m": -0.12382499999999999,
+        "lower_y_m": -0.142875,
+        "upper_y_m": -0.104775,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1067,18 +1093,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5773207478353076,
+      "width_m": 0.54297433621554,
       "thickness_m": 0.0381,
-      "volume_m3": 0.13197552295515133,
+      "volume_m3": 0.12412393325887244,
       "status": "retained_stock",
       "saw_band": {
-        "id": 5,
-        "center_y_m": -0.12382499999999999,
-        "lower_y_m": -0.142875,
-        "upper_y_m": -0.104775,
+        "id": -2,
+        "center_y_m": -0.08255,
+        "lower_y_m": -0.1016,
+        "upper_y_m": -0.0635,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1088,18 +1118,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.6112790429755619,
+      "width_m": 0.5670581515935612,
       "thickness_m": 0.0381,
-      "volume_m3": 0.13973838922421347,
+      "volume_m3": 0.1296294934542881,
       "status": "retained_stock",
       "saw_band": {
-        "id": 6,
-        "center_y_m": -0.08255,
-        "lower_y_m": -0.1016,
-        "upper_y_m": -0.0635,
+        "id": -1,
+        "center_y_m": -0.041275,
+        "lower_y_m": -0.060325000000000004,
+        "upper_y_m": -0.022224999999999998,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1109,18 +1143,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.6327684299023766,
+      "width_m": 0.5784978476958288,
       "thickness_m": 0.0381,
-      "volume_m3": 0.14465086307568328,
+      "volume_m3": 0.13224460798326645,
       "status": "retained_stock",
       "saw_band": {
-        "id": 7,
-        "center_y_m": -0.041275,
-        "lower_y_m": -0.060325000000000004,
-        "upper_y_m": -0.022224999999999998,
+        "id": 0,
+        "center_y_m": 0.0,
+        "lower_y_m": -0.01905,
+        "upper_y_m": 0.01905,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1130,18 +1168,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.6430401996618244,
+      "width_m": 0.5670581515935612,
       "thickness_m": 0.0381,
-      "volume_m3": 0.14699898964269306,
+      "volume_m3": 0.1296294934542881,
       "status": "retained_stock",
       "saw_band": {
-        "id": 8,
-        "center_y_m": 0.0,
-        "lower_y_m": -0.01905,
-        "upper_y_m": 0.01905,
+        "id": 1,
+        "center_y_m": 0.041275,
+        "lower_y_m": 0.022224999999999998,
+        "upper_y_m": 0.060325000000000004,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1151,18 +1193,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.6327684299023766,
+      "width_m": 0.54297433621554,
       "thickness_m": 0.0381,
-      "volume_m3": 0.14465086307568328,
+      "volume_m3": 0.12412393325887244,
       "status": "retained_stock",
       "saw_band": {
-        "id": 9,
-        "center_y_m": 0.041275,
-        "lower_y_m": 0.022224999999999998,
-        "upper_y_m": 0.060325000000000004,
+        "id": 2,
+        "center_y_m": 0.08255,
+        "lower_y_m": 0.0635,
+        "upper_y_m": 0.1016,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1172,18 +1218,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.6112790429755619,
+      "width_m": 0.5044386060649069,
       "thickness_m": 0.0381,
-      "volume_m3": 0.13973838922421347,
+      "volume_m3": 0.11531466534643772,
       "status": "retained_stock",
       "saw_band": {
-        "id": 10,
-        "center_y_m": 0.08255,
-        "lower_y_m": 0.0635,
-        "upper_y_m": 0.1016,
+        "id": 3,
+        "center_y_m": 0.12382499999999999,
+        "lower_y_m": 0.104775,
+        "upper_y_m": 0.142875,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1193,18 +1243,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5773207478353076,
+      "width_m": 0.44773483200294595,
       "thickness_m": 0.0381,
-      "volume_m3": 0.13197552295515133,
+      "volume_m3": 0.10235218259587345,
       "status": "retained_stock",
       "saw_band": {
-        "id": 11,
-        "center_y_m": 0.12382499999999999,
-        "lower_y_m": 0.104775,
-        "upper_y_m": 0.142875,
+        "id": 4,
+        "center_y_m": 0.1651,
+        "lower_y_m": 0.14604999999999999,
+        "upper_y_m": 0.18415,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1214,18 +1268,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.528495428912227,
+      "width_m": 0.3644799682955241,
       "thickness_m": 0.0381,
-      "volume_m3": 0.12081405504933511,
+      "volume_m3": 0.08332012075235681,
       "status": "retained_stock",
       "saw_band": {
-        "id": 12,
-        "center_y_m": 0.1651,
-        "lower_y_m": 0.14604999999999999,
-        "upper_y_m": 0.18415,
+        "id": 5,
+        "center_y_m": 0.206375,
+        "lower_y_m": 0.187325,
+        "upper_y_m": 0.22542500000000001,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1235,18 +1293,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.46009410546226176,
+      "width_m": 0.22714711045643143,
       "thickness_m": 0.0381,
-      "volume_m3": 0.10517751250867305,
+      "volume_m3": 0.05192582945034023,
       "status": "retained_stock",
       "saw_band": {
-        "id": 13,
-        "center_y_m": 0.206375,
-        "lower_y_m": 0.187325,
-        "upper_y_m": 0.22542500000000001,
+        "id": 6,
+        "center_y_m": 0.24764999999999998,
+        "lower_y_m": 0.22859999999999997,
+        "upper_y_m": 0.2667,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 6.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1255,19 +1317,23 @@
       "source_tree_species": "Loblolly pine",
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
-      "length_m": 6.0,
-      "width_m": 0.36116028073574047,
+      "length_m": 3.0303030303030303,
+      "width_m": 0.04651504755534379,
       "thickness_m": 0.0381,
-      "volume_m3": 0.08256124017619026,
+      "volume_m3": 0.005370373672298783,
       "status": "retained_stock",
       "saw_band": {
-        "id": 14,
-        "center_y_m": 0.24764999999999998,
-        "lower_y_m": 0.22859999999999997,
-        "upper_y_m": 0.2667,
-        "selected_length_m": 6.0,
-        "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "id": 7,
+        "center_y_m": 0.288925,
+        "lower_y_m": 0.269875,
+        "upper_y_m": 0.307975,
+        "selected_length_m": 3.0303030303030303,
+        "full_thickness_reach_m": 3.0303030303030303,
+        "uses_full_log_length": false,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 3.0303030303030303,
+        "milling_role": "top_taper_slab",
+        "lateral_position": "top"
       }
     },
     {
@@ -1276,19 +1342,23 @@
       "source_tree_species": "Loblolly pine",
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
-      "length_m": 6.0,
-      "width_m": 0.188568040455213,
+      "length_m": 3.0303030303030303,
+      "width_m": 0.04651504755534379,
       "thickness_m": 0.0381,
-      "volume_m3": 0.043106654048061695,
+      "volume_m3": 0.005370373672298783,
       "status": "retained_stock",
       "saw_band": {
-        "id": 15,
-        "center_y_m": 0.288925,
-        "lower_y_m": 0.269875,
-        "upper_y_m": 0.307975,
-        "selected_length_m": 6.0,
-        "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "id": -7,
+        "center_y_m": -0.288925,
+        "lower_y_m": -0.307975,
+        "upper_y_m": -0.269875,
+        "selected_length_m": 3.0303030303030303,
+        "full_thickness_reach_m": 3.0303030303030303,
+        "uses_full_log_length": false,
+        "segment_start_height_m": 0.0,
+        "segment_end_height_m": 3.0303030303030303,
+        "milling_role": "bottom_taper_slab",
+        "lateral_position": "bottom"
       }
     },
     {
@@ -1298,18 +1368,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.16712143763071358,
+      "width_m": 0.22319237617302856,
       "thickness_m": 0.0381,
-      "volume_m3": 0.03820396064238113,
+      "volume_m3": 0.05102177719315433,
       "status": "retained_stock",
       "saw_band": {
-        "id": 1,
-        "center_y_m": -0.24764999999999998,
-        "lower_y_m": -0.2667,
-        "upper_y_m": -0.22859999999999997,
+        "id": -5,
+        "center_y_m": -0.206375,
+        "lower_y_m": -0.22542500000000001,
+        "upper_y_m": -0.187325,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1319,18 +1393,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.3304230809367839,
+      "width_m": 0.3426888811761518,
       "thickness_m": 0.0381,
-      "volume_m3": 0.07553471630214881,
+      "volume_m3": 0.07833867823686831,
       "status": "retained_stock",
       "saw_band": {
-        "id": 2,
-        "center_y_m": -0.206375,
-        "lower_y_m": -0.22542500000000001,
-        "upper_y_m": -0.187325,
+        "id": -4,
+        "center_y_m": -0.1651,
+        "lower_y_m": -0.18415,
+        "upper_y_m": -0.14604999999999999,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1340,18 +1418,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.4204762120688357,
+      "width_m": 0.4140380378440642,
       "thickness_m": 0.0381,
-      "volume_m3": 0.09612086207893583,
+      "volume_m3": 0.09464909545115308,
       "status": "retained_stock",
       "saw_band": {
-        "id": 3,
-        "center_y_m": -0.1651,
-        "lower_y_m": -0.18415,
-        "upper_y_m": -0.14604999999999999,
+        "id": -3,
+        "center_y_m": -0.12382499999999999,
+        "lower_y_m": -0.142875,
+        "upper_y_m": -0.104775,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1361,18 +1443,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.4804082351664639,
+      "width_m": 0.4602068222894601,
       "thickness_m": 0.0381,
-      "volume_m3": 0.10982132255905366,
+      "volume_m3": 0.10520327957537057,
       "status": "retained_stock",
       "saw_band": {
-        "id": 4,
-        "center_y_m": -0.12382499999999999,
-        "lower_y_m": -0.142875,
-        "upper_y_m": -0.104775,
+        "id": -2,
+        "center_y_m": -0.08255,
+        "lower_y_m": -0.1016,
+        "upper_y_m": -0.0635,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1382,18 +1468,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5207253545927608,
+      "width_m": 0.48838932910308624,
       "thickness_m": 0.0381,
-      "volume_m3": 0.11903781605990513,
+      "volume_m3": 0.11164580063296553,
       "status": "retained_stock",
       "saw_band": {
-        "id": 5,
-        "center_y_m": -0.08255,
-        "lower_y_m": -0.1016,
-        "upper_y_m": -0.0635,
+        "id": -1,
+        "center_y_m": -0.041275,
+        "lower_y_m": -0.060325000000000004,
+        "upper_y_m": -0.022224999999999998,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1403,18 +1493,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5457918214995132,
+      "width_m": 0.5016263044157102,
       "thickness_m": 0.0381,
-      "volume_m3": 0.12476801039478874,
+      "volume_m3": 0.11467177318943136,
       "status": "retained_stock",
       "saw_band": {
-        "id": 6,
-        "center_y_m": -0.041275,
-        "lower_y_m": -0.060325000000000004,
-        "upper_y_m": -0.022224999999999998,
+        "id": 0,
+        "center_y_m": 0.0,
+        "lower_y_m": -0.01905,
+        "upper_y_m": 0.01905,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1424,18 +1518,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5576679342724992,
+      "width_m": 0.48838932910308624,
       "thickness_m": 0.0381,
-      "volume_m3": 0.1274828897746933,
+      "volume_m3": 0.11164580063296553,
       "status": "retained_stock",
       "saw_band": {
-        "id": 7,
-        "center_y_m": 0.0,
-        "lower_y_m": -0.01905,
-        "upper_y_m": 0.01905,
+        "id": 1,
+        "center_y_m": 0.041275,
+        "lower_y_m": 0.022224999999999998,
+        "upper_y_m": 0.060325000000000004,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1445,18 +1543,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5457918214995132,
+      "width_m": 0.4602068222894601,
       "thickness_m": 0.0381,
-      "volume_m3": 0.12476801039478874,
+      "volume_m3": 0.10520327957537057,
       "status": "retained_stock",
       "saw_band": {
-        "id": 8,
-        "center_y_m": 0.041275,
-        "lower_y_m": 0.022224999999999998,
-        "upper_y_m": 0.060325000000000004,
+        "id": 2,
+        "center_y_m": 0.08255,
+        "lower_y_m": 0.0635,
+        "upper_y_m": 0.1016,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1466,18 +1568,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.5207253545927608,
+      "width_m": 0.4140380378440642,
       "thickness_m": 0.0381,
-      "volume_m3": 0.11903781605990513,
+      "volume_m3": 0.09464909545115308,
       "status": "retained_stock",
       "saw_band": {
-        "id": 9,
-        "center_y_m": 0.08255,
-        "lower_y_m": 0.0635,
-        "upper_y_m": 0.1016,
+        "id": 3,
+        "center_y_m": 0.12382499999999999,
+        "lower_y_m": 0.104775,
+        "upper_y_m": 0.142875,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1487,18 +1593,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.4804082351664639,
+      "width_m": 0.3426888811761518,
       "thickness_m": 0.0381,
-      "volume_m3": 0.10982132255905366,
+      "volume_m3": 0.07833867823686831,
       "status": "retained_stock",
       "saw_band": {
-        "id": 10,
-        "center_y_m": 0.12382499999999999,
-        "lower_y_m": 0.104775,
-        "upper_y_m": 0.142875,
+        "id": 4,
+        "center_y_m": 0.1651,
+        "lower_y_m": 0.14604999999999999,
+        "upper_y_m": 0.18415,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1508,18 +1618,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 6.0,
-      "width_m": 0.4204762120688357,
+      "width_m": 0.22319237617302856,
       "thickness_m": 0.0381,
-      "volume_m3": 0.09612086207893583,
+      "volume_m3": 0.05102177719315433,
       "status": "retained_stock",
       "saw_band": {
-        "id": 11,
-        "center_y_m": 0.1651,
-        "lower_y_m": 0.14604999999999999,
-        "upper_y_m": 0.18415,
+        "id": 5,
+        "center_y_m": 0.206375,
+        "lower_y_m": 0.187325,
+        "upper_y_m": 0.22542500000000001,
         "selected_length_m": 6.0,
         "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 12.0,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1528,19 +1642,23 @@
       "source_tree_species": "Loblolly pine",
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
-      "length_m": 6.0,
-      "width_m": 0.3304230809367839,
+      "length_m": 3.5151515151515156,
+      "width_m": 0.03904977887497945,
       "thickness_m": 0.0381,
-      "volume_m3": 0.07553471630214881,
+      "volume_m3": 0.005229830385329067,
       "status": "retained_stock",
       "saw_band": {
-        "id": 12,
-        "center_y_m": 0.206375,
-        "lower_y_m": 0.187325,
-        "upper_y_m": 0.22542500000000001,
-        "selected_length_m": 6.0,
-        "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "id": 6,
+        "center_y_m": 0.24764999999999998,
+        "lower_y_m": 0.22859999999999997,
+        "upper_y_m": 0.2667,
+        "selected_length_m": 3.5151515151515156,
+        "full_thickness_reach_m": 3.5151515151515156,
+        "uses_full_log_length": false,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 9.515151515151516,
+        "milling_role": "top_taper_slab",
+        "lateral_position": "top"
       }
     },
     {
@@ -1549,19 +1667,23 @@
       "source_tree_species": "Loblolly pine",
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
-      "length_m": 6.0,
-      "width_m": 0.16712143763071358,
+      "length_m": 3.5151515151515156,
+      "width_m": 0.03904977887497945,
       "thickness_m": 0.0381,
-      "volume_m3": 0.03820396064238113,
+      "volume_m3": 0.005229830385329067,
       "status": "retained_stock",
       "saw_band": {
-        "id": 13,
-        "center_y_m": 0.24764999999999998,
-        "lower_y_m": 0.22859999999999997,
-        "upper_y_m": 0.2667,
-        "selected_length_m": 6.0,
-        "full_thickness_reach_m": 6.0,
-        "uses_full_log_length": true
+        "id": -6,
+        "center_y_m": -0.24764999999999998,
+        "lower_y_m": -0.2667,
+        "upper_y_m": -0.22859999999999997,
+        "selected_length_m": 3.5151515151515156,
+        "full_thickness_reach_m": 3.5151515151515156,
+        "uses_full_log_length": false,
+        "segment_start_height_m": 6.0,
+        "segment_end_height_m": 9.515151515151516,
+        "milling_role": "bottom_taper_slab",
+        "lateral_position": "bottom"
       }
     },
     {
@@ -1571,18 +1693,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.23695228482380085,
+      "width_m": 0.08281355447273042,
       "thickness_m": 0.0381,
-      "volume_m3": 0.031561202289582244,
+      "volume_m3": 0.011030471164170217,
       "status": "retained_stock",
       "saw_band": {
-        "id": 1,
+        "id": -5,
         "center_y_m": -0.206375,
         "lower_y_m": -0.22542500000000001,
         "upper_y_m": -0.187325,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1592,18 +1718,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.35180565342703013,
+      "width_m": 0.27290825803630037,
       "thickness_m": 0.0381,
-      "volume_m3": 0.04685926283718144,
+      "volume_m3": 0.03635041014601779,
       "status": "retained_stock",
       "saw_band": {
-        "id": 2,
+        "id": -4,
         "center_y_m": -0.1651,
         "lower_y_m": -0.18415,
         "upper_y_m": -0.14604999999999999,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1613,18 +1743,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.42161480676468144,
+      "width_m": 0.358428158498196,
       "thickness_m": 0.0381,
-      "volume_m3": 0.05615759398343917,
+      "volume_m3": 0.04774135697849886,
       "status": "retained_stock",
       "saw_band": {
-        "id": 3,
+        "id": -3,
         "center_y_m": -0.12382499999999999,
         "lower_y_m": -0.142875,
         "upper_y_m": -0.104775,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1634,18 +1768,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.4670351890202918,
+      "width_m": 0.41089362042310645,
       "thickness_m": 0.0381,
-      "volume_m3": 0.06220742749108163,
+      "volume_m3": 0.05472957006224182,
       "status": "retained_stock",
       "saw_band": {
-        "id": 4,
+        "id": -2,
         "center_y_m": -0.08255,
         "lower_y_m": -0.1016,
         "upper_y_m": -0.0635,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1655,18 +1793,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.4948289454783538,
+      "width_m": 0.44223001345952073,
       "thickness_m": 0.0381,
-      "volume_m3": 0.06590945708160688,
+      "volume_m3": 0.058903466255661376,
       "status": "retained_stock",
       "saw_band": {
-        "id": 5,
+        "id": -1,
         "center_y_m": -0.041275,
         "lower_y_m": -0.060325000000000004,
         "upper_y_m": -0.022224999999999998,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1676,18 +1818,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.5078981175228154,
+      "width_m": 0.45680652064567545,
       "thickness_m": 0.0381,
-      "volume_m3": 0.06765022435447503,
+      "volume_m3": 0.060845005212839504,
       "status": "retained_stock",
       "saw_band": {
-        "id": 6,
+        "id": 0,
         "center_y_m": 0.0,
         "lower_y_m": -0.01905,
         "upper_y_m": 0.01905,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1697,18 +1843,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.4948289454783538,
+      "width_m": 0.44223001345952073,
       "thickness_m": 0.0381,
-      "volume_m3": 0.06590945708160688,
+      "volume_m3": 0.058903466255661376,
       "status": "retained_stock",
       "saw_band": {
-        "id": 7,
+        "id": 1,
         "center_y_m": 0.041275,
         "lower_y_m": 0.022224999999999998,
         "upper_y_m": 0.060325000000000004,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1718,18 +1868,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.4670351890202918,
+      "width_m": 0.41089362042310645,
       "thickness_m": 0.0381,
-      "volume_m3": 0.06220742749108163,
+      "volume_m3": 0.05472957006224182,
       "status": "retained_stock",
       "saw_band": {
-        "id": 8,
+        "id": 2,
         "center_y_m": 0.08255,
         "lower_y_m": 0.0635,
         "upper_y_m": 0.1016,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1739,18 +1893,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.42161480676468144,
+      "width_m": 0.358428158498196,
       "thickness_m": 0.0381,
-      "volume_m3": 0.05615759398343917,
+      "volume_m3": 0.04774135697849886,
       "status": "retained_stock",
       "saw_band": {
-        "id": 9,
+        "id": 3,
         "center_y_m": 0.12382499999999999,
         "lower_y_m": 0.104775,
         "upper_y_m": 0.142875,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1760,18 +1918,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.35180565342703013,
+      "width_m": 0.27290825803630037,
       "thickness_m": 0.0381,
-      "volume_m3": 0.04685926283718144,
+      "volume_m3": 0.03635041014601779,
       "status": "retained_stock",
       "saw_band": {
-        "id": 10,
+        "id": 4,
         "center_y_m": 0.1651,
         "lower_y_m": 0.14604999999999999,
         "upper_y_m": 0.18415,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     },
     {
@@ -1781,18 +1943,22 @@
       "source_tree_scenario": "sampled",
       "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.4959697200890663,
-      "width_m": 0.23695228482380085,
+      "width_m": 0.08281355447273042,
       "thickness_m": 0.0381,
-      "volume_m3": 0.031561202289582244,
+      "volume_m3": 0.011030471164170217,
       "status": "retained_stock",
       "saw_band": {
-        "id": 11,
+        "id": 5,
         "center_y_m": 0.206375,
         "lower_y_m": 0.187325,
         "upper_y_m": 0.22542500000000001,
         "selected_length_m": 3.4959697200890663,
         "full_thickness_reach_m": 3.4959697200890663,
-        "uses_full_log_length": true
+        "uses_full_log_length": true,
+        "segment_start_height_m": 12.0,
+        "segment_end_height_m": 15.495969720089066,
+        "milling_role": "full_length_core",
+        "lateral_position": "core"
       }
     }
   ],
@@ -1800,7 +1966,7 @@
     "logs": 3,
     "slabs": 39,
     "boards": 39,
-    "slab_volume_m3": 3.530543841286687,
-    "board_volume_m3": 3.530543841286687
+    "slab_volume_m3": 2.8415220556093344,
+    "board_volume_m3": 2.8415220556093344
   }
 }

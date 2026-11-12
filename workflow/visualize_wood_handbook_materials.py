@@ -31,8 +31,8 @@ COLORS = (
     "#332288", "#88CCEE", "#44AA99", "#117733", "#999933",
     "#DDCC77", "#CC6677", "#882255", "#AA4499", "#000000",
 )
-INK = "#332288"
-MUTED = "#667075"
+INK = "#000000"
+MUTED = "#000000"
 
 # The Handbook contains no tension-parallel value. It is intentionally omitted
 # here rather than plotting the workflow's duplicated MOR screening proxy.
@@ -109,9 +109,9 @@ def render(output: Path) -> None:
         axis.set_xticks(angles, labels, fontsize=6.7, color=INK)
         axis.set_ylim(0, 1)
         axis.set_yticks((.25, .5, .75, 1.0), (".25", ".50", ".75", "1.00"), fontsize=5.4, color=MUTED)
-        axis.yaxis.grid(color="#D9E3E5", linewidth=.6)
-        axis.xaxis.grid(color="#D9E3E5", linewidth=.6)
-        axis.spines["polar"].set_color("#BFCFD2")
+        axis.yaxis.grid(color="#88CCEE", linewidth=.6)
+        axis.xaxis.grid(color="#88CCEE", linewidth=.6)
+        axis.spines["polar"].set_color("#000000")
         axis.set_title(name + marker, color=INK, fontsize=9.5, fontweight="bold", pad=18)
 
     for axis in axes[len(names):]:

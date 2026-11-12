@@ -15,15 +15,15 @@ from pathlib import Path
 from typing import Any
 
 
-TENSION_COLOR = "#2563eb"
-COMPRESSION_COLOR = "#dc2626"
-BENDING_POSITIVE_COLOR = "#F0E442"
-BENDING_NEGATIVE_COLOR = "#56B4E9"
-SHEAR_POSITIVE_COLOR = "#009E73"
-SHEAR_NEGATIVE_COLOR = "#CC79A7"
+TENSION_COLOR = "#332288"
+COMPRESSION_COLOR = "#CC6677"
+BENDING_POSITIVE_COLOR = "#DDCC77"
+BENDING_NEGATIVE_COLOR = "#88CCEE"
+SHEAR_POSITIVE_COLOR = "#117733"
+SHEAR_NEGATIVE_COLOR = "#AA4499"
 GEOMETRY_COLOR = "#000000"
-TEXT_COLOR = "#0f172a"
-BACKGROUND = "#f8fafc"
+TEXT_COLOR = "#000000"
+BACKGROUND = "#ffffff"
 
 
 def svg_line(x1: float, y1: float, x2: float, y2: float, **attrs: Any) -> str:
@@ -134,8 +134,8 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
         f'<text x="22" y="28" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="{TEXT_COLOR}">Topology demand comparison</text>',
         f'<line x1="310" y1="23" x2="334" y2="23" stroke="{TENSION_COLOR}" stroke-width="6"/><text x="341" y="28" font-family="Arial, sans-serif" font-size="11" fill="{TEXT_COLOR}">tension</text>',
         f'<line x1="410" y1="23" x2="434" y2="23" stroke="{COMPRESSION_COLOR}" stroke-width="6"/><text x="441" y="28" font-family="Arial, sans-serif" font-size="11" fill="{TEXT_COLOR}">compression</text>',
-        f'<text x="22" y="67" font-family="Arial, sans-serif" font-size="11" fill="#475569">Shear diagram offset scale: {shear_limit:.2f} kN maximum.</text>',
-        f'<text x="22" y="51" font-family="Arial, sans-serif" font-size="11" fill="#475569">Axial line width scale: {axial_limit:.2f} kN maximum. Bending diagram offset scale: {bending_limit:.2f} kN·m maximum.</text>',
+        f'<text x="22" y="67" font-family="Arial, sans-serif" font-size="11" fill="#000000">Shear diagram offset scale: {shear_limit:.2f} kN maximum.</text>',
+        f'<text x="22" y="51" font-family="Arial, sans-serif" font-size="11" fill="#000000">Axial line width scale: {axial_limit:.2f} kN maximum. Bending diagram offset scale: {bending_limit:.2f} kN·m maximum.</text>',
     ]
 
     for row, (topology_name, model, result) in enumerate(data):
@@ -157,13 +157,13 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
         for column, heading in enumerate(("Axial force", "Bending moment", "Shear force")):
             panel_x = column * panel_width
             parts.append(
-                f'<rect x="{panel_x + 7}" y="{y_origin + 7}" width="{panel_width - 14}" height="{row_height - 14}" rx="10" fill="#ffffff" stroke="#cbd5e1"/>'
+                f'<rect x="{panel_x + 7}" y="{y_origin + 7}" width="{panel_width - 14}" height="{row_height - 14}" rx="10" fill="#ffffff" stroke="#88CCEE"/>'
             )
             parts.append(
                 f'<text x="{panel_x + panel_width / 2:.1f}" y="{y_origin + 31}" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="{TEXT_COLOR}">{title} — {heading}</text>'
             )
             parts.append(
-                f'<text x="{panel_x + panel_width / 2:.1f}" y="{y_origin + 49}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#475569">span {geometry.get("span_m", "?")} m · rise {geometry.get("rise_m", "?")} m</text>'
+                f'<text x="{panel_x + panel_width / 2:.1f}" y="{y_origin + 49}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#000000">span {geometry.get("span_m", "?")} m · rise {geometry.get("rise_m", "?")} m</text>'
             )
 
         # Axial diagram: colour indicates sign and line thickness magnitude.
@@ -332,7 +332,7 @@ def render(data: list[tuple[str, dict[str, Any], dict[str, Any]]]) -> str:
                     )
 
         parts.append(
-            f'<text x="{22}" y="{y_origin + row_height - 18}" font-family="Arial, sans-serif" font-size="11" fill="#475569">Mass: {float(result.get("mass_kg", 0.0)):.1f} kg · max displacement: {float(result.get("max_displacement_cm", 0.0)):.3f} cm</text>'
+            f'<text x="{22}" y="{y_origin + row_height - 18}" font-family="Arial, sans-serif" font-size="11" fill="#000000">Mass: {float(result.get("mass_kg", 0.0)):.1f} kg · max displacement: {float(result.get("max_displacement_cm", 0.0)):.3f} cm</text>'
         )
 
     parts.append("</svg>")

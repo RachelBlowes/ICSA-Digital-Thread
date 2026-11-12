@@ -98,17 +98,21 @@ def profile_sawn_boards(
     thickness_m: float,
     kerf_m: float,
     stations: int = 100,
+    minimum_segment_length_m: float = 0.30,
 ) -> list[dict[str, float | int | bool | str]]:
     """Create parallel-sawn rectangular slabs from the actual stem profile.
 
-    The saw pattern is centred on the pith.  A slab's width is the narrowest
-    full-thickness chord over all sampled stations in its log, so each output
-    is a conservative, full-log-length rectangular slab with no side wane.
+    The saw pattern is centred on the pith. Every band that reaches the log tip
+    yields one full-length horizontal slab at its tip-controlled width. To
+    recover a limited amount of taper material without multiplying inventory
+    types, each viable non-tip-reaching horizontal band above and below that
+    core is retained as one shorter top or bottom slab. Bands are never split
+    into left/right side flitches.
     """
     if not start_height_m < end_height_m:
         raise ValueError("log end must be above its start")
-    if min(thickness_m, stations) <= 0:
-        raise ValueError("thickness and stations must be positive")
+    if min(thickness_m, stations, minimum_segment_length_m) <= 0:
+        raise ValueError("thickness, stations, and minimum segment length must be positive")
     if kerf_m < 0:
         raise ValueError("kerf must be non-negative")
 
@@ -121,9 +125,79 @@ def profile_sawn_boards(
     half_thickness_m = thickness_m / 2.0
     pitch_m = thickness_m + kerf_m
     band_count = max(0, math.floor((butt_radius_m - half_thickness_m) / pitch_m))
-    length_m = end_height_m - start_height_m
     boards: list[dict[str, float | int | bool | str]] = []
+    next_id = 1
 
+    def append_board(
+        *,
+        band_index: int,
+        lower_y_m: float,
+        upper_y_m: float,
+        center_y_m: float,
+        width_m: float,
+        start_index: int,
+        end_index: int,
+        role: str,
+        lateral_position: str,
+        uses_full_log_length: bool,
+    ) -> None:
+        nonlocal next_id
+        length_m = heights[end_index] - heights[start_index]
+        if width_m < thickness_m - 1e-12 or length_m < minimum_segment_length_m:
+            return
+        boards.append({
+            "id": next_id,
+            "saw_band_id": band_index,
+            "lower_y_m": lower_y_m,
+            "upper_y_m": upper_y_m,
+            "center_y_m": center_y_m,
+            "thickness_m": thickness_m,
+            "width_m": width_m,
+            "length_m": length_m,
+            "start_height_m": heights[start_index],
+            "end_height_m": heights[end_index],
+            "full_thickness_reach_m": length_m,
+            "uses_full_log_length": uses_full_log_length,
+            "milling_role": role,
+            "lateral_position": lateral_position,
+            "status": "retained_stock",
+            "volume_m3": width_m * thickness_m * length_m,
+        })
+        next_id += 1
+
+    def append_taper_slab(
+        widths: list[float],
+        *,
+        band_index: int,
+        lower_y_m: float,
+        upper_y_m: float,
+        center_y_m: float,
+        role: str,
+        lateral_position: str,
+    ) -> bool:
+        """Retain the single longest valid rectangular slab in one outer band."""
+        last_valid_index = max(
+            (index for index, width in enumerate(widths) if width >= thickness_m - 1e-12),
+            default=-1,
+        )
+        if last_valid_index <= 0:
+            return False
+        before_count = len(boards)
+        append_board(
+            band_index=band_index,
+            lower_y_m=lower_y_m,
+            upper_y_m=upper_y_m,
+            center_y_m=center_y_m,
+            width_m=min(widths[:last_valid_index + 1]),
+            start_index=0,
+            end_index=last_valid_index,
+            role=role,
+            lateral_position=lateral_position,
+            uses_full_log_length=False,
+        )
+        return len(boards) > before_count
+
+    outer_band_candidates: list[dict[str, Any]] = []
     for band_index in range(-band_count, band_count + 1):
         center_y_m = band_index * pitch_m
         lower_y_m = center_y_m - half_thickness_m
@@ -133,24 +207,49 @@ def profile_sawn_boards(
             2.0 * math.sqrt(max(0.0, radius**2 - outer_radius_m**2))
             for radius in radii_m
         ]
-        width_m = min(widths)
-        if width_m <= 1e-9:
-            continue
-        boards.append(
-            {
-                "id": len(boards) + 1,
+        tip_width_m = widths[-1]
+        if tip_width_m >= thickness_m - 1e-12:
+            append_board(
+                band_index=band_index,
+                lower_y_m=lower_y_m,
+                upper_y_m=upper_y_m,
+                center_y_m=center_y_m,
+                width_m=tip_width_m,
+                start_index=0,
+                end_index=len(heights) - 1,
+                role="full_length_core",
+                lateral_position="core",
+                uses_full_log_length=True,
+            )
+        else:
+            # Keep candidates in order of proximity to the full-length core.
+            # One per sign will be selected below: the top and bottom slabs.
+            outer_band_candidates.append({
+                "band_index": band_index,
                 "lower_y_m": lower_y_m,
                 "upper_y_m": upper_y_m,
                 "center_y_m": center_y_m,
-                "thickness_m": thickness_m,
-                "width_m": width_m,
-                "length_m": length_m,
-                "full_thickness_reach_m": length_m,
-                "uses_full_log_length": True,
-                "status": "retained_stock",
-                "volume_m3": width_m * thickness_m * length_m,
-            }
+                "widths": widths,
+            })
+
+    for sign, role, position in (
+        (1, "top_taper_slab", "top"),
+        (-1, "bottom_taper_slab", "bottom"),
+    ):
+        candidates = sorted(
+            (candidate for candidate in outer_band_candidates if candidate["band_index"] * sign > 0),
+            key=lambda candidate: abs(int(candidate["band_index"])),
         )
+        for candidate in candidates:
+            append_taper_slab(
+                candidate["widths"],
+                band_index=int(candidate["band_index"]),
+                lower_y_m=float(candidate["lower_y_m"]),
+                upper_y_m=float(candidate["upper_y_m"]),
+                center_y_m=float(candidate["center_y_m"]),
+                role=role,
+                lateral_position=position,
+            )
     return boards
 
 
@@ -236,13 +335,17 @@ def make_tree_board_inventory(
                 "status": raw_board["status"],
                 # Traceability back to the metric, taper-profile saw-band calculation.
                 "saw_band": {
-                    "id": raw_board["id"],
+                    "id": raw_board["saw_band_id"],
                     "center_y_m": raw_board["center_y_m"],
                     "lower_y_m": raw_board["lower_y_m"],
                     "upper_y_m": raw_board["upper_y_m"],
                     "selected_length_m": raw_board["length_m"],
                     "full_thickness_reach_m": raw_board["full_thickness_reach_m"],
                     "uses_full_log_length": raw_board["uses_full_log_length"],
+                    "segment_start_height_m": raw_board["start_height_m"],
+                    "segment_end_height_m": raw_board["end_height_m"],
+                    "milling_role": raw_board["milling_role"],
+                    "lateral_position": raw_board["lateral_position"],
                 },
             }
             boards.append(board)
@@ -278,7 +381,9 @@ def make_tree_board_inventory(
             "usable_stem_limit": "ground to crown-base height",
             "outside_bark_diameter_factor": USABLE_WOOD_DIAMETER_FACTOR,
             "bark_allowance": "Every logged-stem outside-bark diameter is multiplied by 0.90 before calculating slab geometry.",
-            "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over bark-reduced taper profile, zero crosscut kerf and trim allowance",
+            "longitudinal_taper_strategy": "Each tip-reaching saw band yields one full-length horizontal slab at its tip width. Every viable non-tip-reaching horizontal band above or below that core yields one taper-limited slab, cut once at its full-thickness endpoint; no band is split into side flitches.",
+            "minimum_retained_longitudinal_segment_m": 0.30,
+            "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width within each retained taper segment, zero crosscut kerf and trim allowance",
         },
         "tree": tree,
         "material": material,

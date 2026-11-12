@@ -44,9 +44,9 @@ from workflow.tree_taper import sample_tree_geometry
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_distribution")
 DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity_violin.svg")
-COLORS = ("#247d83", "#ba6b34", "#6e9f6b", "#7f6aa2", "#5e9fb4", "#c47b9b")
-INK = "#253c40"
-MUTED = "#65777a"
+COLORS = ("#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499")
+INK = "#000000"
+MUTED = "#000000"
 
 
 def _slug(value: str) -> str:
@@ -122,7 +122,7 @@ def render(records: list[dict[str, Any]], output: Path) -> None:
                 violins[key].set_linewidth(0.8)
         axis.set_title(topology.replace("_", " ").title(), loc="left", color=INK, fontweight="bold")
         axis.set_xticks(np.arange(1, len(species) + 1), species, rotation=62, ha="right", fontsize=7)
-        axis.grid(axis="y", color="#dce9ec", linewidth=0.7)
+        axis.grid(axis="y", color="#88CCEE", linewidth=0.7)
         axis.set_axisbelow(True)
         for spine in axis.spines.values():
             spine.set_visible(False)

@@ -14,16 +14,16 @@ from pathlib import Path
 from typing import Any
 
 
-BACKGROUND = "#f8fafc"
+BACKGROUND = "#ffffff"
 TEXT = "#000000"
-MIN_FILL = "#009E73"
-MIN_OUTLINE = "#009E73"
-SAMPLE_FILL = "#56B4E9"
-SAMPLE_OUTLINE = "#56B4E9"
-MAX_FILL = "#E69F00"
-MAX_OUTLINE = "#E69F00"
+MIN_FILL = "#117733"
+MIN_OUTLINE = "#117733"
+SAMPLE_FILL = "#88CCEE"
+SAMPLE_OUTLINE = "#88CCEE"
+MAX_FILL = "#DDCC77"
+MAX_OUTLINE = "#DDCC77"
 GROUND = "#000000"
-CROWN = "#CC79A7"
+CROWN = "#AA4499"
 
 
 def svg_line(x1: float, y1: float, x2: float, y2: float, **attrs: Any) -> str:
@@ -68,7 +68,7 @@ def render(trees: dict[str, dict[str, Any]], *, columns: int) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         f'<rect width="100%" height="100%" fill="{BACKGROUND}"/>',
         f'<text x="22" y="28" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="{TEXT}">Tree geometry envelopes — Larsen simple taper</text>',
-        f'<text x="22" y="49" font-family="Arial, sans-serif" font-size="11" fill="#475569">Each species shows Table 2 minimum, one valid random sample, and maximum dimensions. Horizontal and vertical dimensions use the same metre scale.</text>',
+        f'<text x="22" y="49" font-family="Arial, sans-serif" font-size="11" fill="#000000">Each species shows Table 2 minimum, one valid random sample, and maximum dimensions. Horizontal and vertical dimensions use the same metre scale.</text>',
         f'<rect x="22" y="59" width="15" height="10" fill="{MIN_FILL}" stroke="{MIN_OUTLINE}"/><text x="43" y="68" font-family="Arial, sans-serif" font-size="11" fill="{TEXT}">minimum dimensions</text>',
         f'<rect x="166" y="59" width="15" height="10" fill="{SAMPLE_FILL}" stroke="{SAMPLE_OUTLINE}"/><text x="187" y="68" font-family="Arial, sans-serif" font-size="11" fill="{TEXT}">random sample</text>',
         f'<rect x="286" y="59" width="15" height="10" fill="{MAX_FILL}" stroke="{MAX_OUTLINE}"/><text x="307" y="68" font-family="Arial, sans-serif" font-size="11" fill="{TEXT}">maximum dimensions</text>',
@@ -82,7 +82,7 @@ def render(trees: dict[str, dict[str, Any]], *, columns: int) -> str:
         ground_y = origin_y + 225
 
         parts.append(
-            f'<rect x="{origin_x + 7}" y="{origin_y + 7}" width="{cell_width - 14}" height="{cell_height - 14}" rx="10" fill="#ffffff" stroke="#cbd5e1"/>'
+            f'<rect x="{origin_x + 7}" y="{origin_y + 7}" width="{cell_width - 14}" height="{cell_height - 14}" rx="10" fill="#ffffff" stroke="#88CCEE"/>'
         )
         parts.append(
             f'<text x="{origin_x + cell_width / 2:.1f}" y="{origin_y + 30}" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="{TEXT}">{html.escape(species_name)}</text>'

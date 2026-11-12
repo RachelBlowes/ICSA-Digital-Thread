@@ -14,15 +14,16 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
+from matplotlib.colors import ListedColormap
 
 
-INK = "#253c40"
-TEAL = "#247d83"
-RUST = "#ba6b34"
-MUTED = "#65777a"
-PALE = "#dce9ec"
-CREAM = "#f3ece1"
-LOG_COLORS = (TEAL, RUST, "#558866", "#8066a0")
+INK = "#000000"
+TEAL = "#44AA99"
+RUST = "#CC6677"
+MUTED = "#000000"
+PALE = "#88CCEE"
+CREAM = "#FFFFFF"
+LOG_COLORS = ("#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77", "#CC6677", "#882255", "#AA4499")
 
 
 def log_color(log_id: str) -> str:
@@ -65,8 +66,8 @@ def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
         axis.text(max_radius + 0.10, (start + end) / 2, f"{log['id']}\n{log['length_m']:.3g} m", color=color, fontsize=10, va="center", weight="bold")
 
     crown_base = inventory["tree"]["sampled_dimensions"]["crown_base_m"]
-    axis.axhline(crown_base, color="#cc79a7", linewidth=1.1, linestyle=(0, (3, 3)))
-    axis.text(-max_radius - 0.08, crown_base, "crown base", color="#cc79a7", fontsize=8, ha="right", va="center")
+    axis.axhline(crown_base, color="#AA4499", linewidth=1.1, linestyle=(0, (3, 3)))
+    axis.text(-max_radius - 0.08, crown_base, "crown base", color="#AA4499", fontsize=8, ha="right", va="center")
     axis.annotate("usable\nsawing stem", xy=(-max_radius - 0.08, 0), xytext=(-max_radius - 0.08, total_height), arrowprops={"arrowstyle": "<->", "color": INK, "lw": 0.8}, color=INK, fontsize=9, ha="right", va="center")
     axis.set_xlim(-max_radius - 0.65, max_radius + 0.75)
     axis.set_ylim(-0.25, total_height + 0.35)
@@ -84,13 +85,21 @@ def draw_cross_section(axis: Any, log: dict[str, Any], boards: list[dict[str, An
     axis.add_patch(Circle((0, 0), radius, facecolor=CREAM, edgecolor=INK, linewidth=1.2))
     axis.add_patch(Circle((0, 0), small_radius, fill=False, edgecolor=INK, linestyle=(0, (4, 3)), linewidth=1.0))
     for fraction in (0.25, 0.5, 0.75):
-        axis.add_patch(Circle((0, 0), radius * fraction, fill=False, edgecolor="#d4c8b4", linewidth=0.55))
+        axis.add_patch(Circle((0, 0), radius * fraction, fill=False, edgecolor="#88CCEE", linewidth=0.55))
 
-    for board in boards:
+    # Tip-reaching bands produce full-length horizontal core slabs; outer bands
+    # produce one shorter top or bottom slab. Show the pieces that physically
+    # exist at the large (butt) end of this log.
+    start_height = float(log["start_height_m"])
+    butt_boards = [
+        board for board in boards
+        if float(board["saw_band"]["segment_start_height_m"]) <= start_height + 1e-9
+    ]
+    for board in butt_boards:
         band = board["saw_band"]
         axis.add_patch(
             Rectangle(
-                (-board["width_m"] / 2, band["lower_y_m"]),
+                (-float(board["width_m"]) / 2.0, band["lower_y_m"]),
                 board["width_m"],
                 band["upper_y_m"] - band["lower_y_m"],
                 facecolor=color,
@@ -102,7 +111,7 @@ def draw_cross_section(axis: Any, log: dict[str, Any], boards: list[dict[str, An
 
     axis.annotate("", xy=(-radius, 0), xytext=(radius, 0), arrowprops={"arrowstyle": "<->", "color": INK, "lw": 1})
     axis.text(0, radius + 0.075, f"{log['id']}  ·  Ø {log['butt_diameter_cm'] * 10:.0f} → {log['tip_diameter_cm'] * 10:.0f} mm", color=color, fontsize=10, ha="center", weight="bold")
-    axis.text(0, -radius - 0.11, f"{len(boards)} slabs · selected rectangles at large end", color=MUTED, fontsize=8, ha="center")
+    axis.text(0, -radius - 0.11, f"{len(boards)} slabs · pieces present at large end", color=MUTED, fontsize=8, ha="center")
     axis.set_aspect("equal")
     axis.set_xlim(-radius * 1.25, radius * 1.25)
     axis.set_ylim(-radius * 1.4, radius * 1.4)
@@ -116,7 +125,11 @@ def draw_histogram(axis: Any, boards: list[dict[str, Any]], inventory: dict[str,
     width_bins = np.arange(0, max(200, np.ceil(widths_mm.max() / 25.0) * 25.0) + 25.0, 25.0)
     length_bins = np.arange(0, max(1.0, np.ceil(lengths_m.max() / 0.5) * 0.5) + 0.5, 0.5)
     counts, x_edges, y_edges = np.histogram2d(widths_mm, lengths_m, bins=(width_bins, length_bins))
-    image = axis.pcolormesh(x_edges, y_edges, counts.T, cmap="YlGnBu", edgecolors="#e6eef0", linewidth=0.4)
+    image = axis.pcolormesh(
+        x_edges, y_edges, counts.T,
+        cmap=ListedColormap(["#FFFFFF", "#88CCEE", "#44AA99", "#117733", "#332288"]),
+        edgecolors="#88CCEE", linewidth=0.4,
+    )
     for x_index in range(counts.shape[0]):
         for y_index in range(counts.shape[1]):
             count = int(counts[x_index, y_index])
@@ -192,7 +205,7 @@ def render(inventory: dict[str, Any], output: Path) -> None:
         "READING THE STUDY",
         f"Sampled tree: DBH {dimensions['dbh_cm']:.1f} cm; total height {dimensions['total_height_m']:.2f} m; crown base {dimensions['crown_base_m']:.2f} m. Usable sawing stem: {inventory['usable_sawing_height_m']:.2f} m.",
         f"{summary['boards']} physical slabs from {summary['logs']} logs; retained rectangular-stock volume = {summary['board_volume_m3']:.3f} m³. Cross-sections show selected rectangles; dashed circles show each log's small end.",
-        "Stem width is exaggerated and small vertical gaps separate logs for readability. Every retained slab is a constant-width, constant-thickness rectangle anchored at the large end of its source log.",
+        "Stem width is exaggerated and small vertical gaps separate logs for readability. Every retained slab is a constant-width, constant-thickness rectangle, located along its source log by its stored start and end heights.",
         "Curved wane, end trimming, bark allowance, defects, and residual-piece recovery are outside this inventory model. Dimensions are suitable for the next assignment stage, not fabrication instructions.",
     ]
     figure.text(0.045, 0.145, notes[0], fontsize=11, color=INK, weight="bold")
