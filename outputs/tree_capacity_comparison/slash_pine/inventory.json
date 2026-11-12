@@ -1,5 +1,10 @@
 {
   "model_type": "plain_sawn_metric_tree_board_inventory",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility."
+  },
   "source": {
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Slash pine",
@@ -16,9 +21,10 @@
   "milling": {
     "log_length_m": 6.0,
     "kerf_mm": 3.175,
+    "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -566,38 +572,27 @@
     ]
   },
   "material": {
-    "id": "WOOD_HANDBOOK_SLASH_PINE",
-    "name": "Slash pine clear wood at approximately 12% moisture content",
-    "source": "USDA Forest Products Laboratory, Wood Handbook: Wood as an Engineering Material, FPL-GTR-282 (2021), Chapter 5, Tables 5-1 and 5-3a",
-    "reference_conditions": "Clear-wood test data at approximately 12% moisture content; not graded-lumber design values.",
-    "clear_wood_properties": {
-      "specific_gravity_12_percent": 0.59,
-      "E_longitudinal_MPa": 13700.0,
-      "G_LR_MPa": 753.5,
-      "G_LT_MPa": 726.1,
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
-    },
+    "id": "NDS2018_SOUTHERN_PINE",
+    "name": "Southern Pine, No. 2, nominal 2 in and wider",
+    "source": "2018 NDS Supplement, Tables 2.1, 4A, and 4B",
+    "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
+    "nds_species_group": "Southern Pine",
+    "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+    "specific_gravity_oven_dry": 0.55,
     "clear_wood_screening_values_MPa": {
-      "Fb_bending": 112.0,
-      "Ft_tension_parallel": 112.0,
-      "Fv_shear_parallel": 11.6,
-      "Fc_compression_parallel": 56.1,
-      "E": 13700.0
-    },
-    "screening_value_notes": {
-      "Fb_bending": "Wood Handbook Table 5-3a modulus of rupture.",
-      "Ft_tension_parallel": "No tension-parallel value is tabulated in Table 5-3a; uses that species's modulus of rupture as a preliminary proxy.",
-      "Fv_shear_parallel": "Wood Handbook Table 5-3a shear parallel to grain.",
-      "Fc_compression_parallel": "Wood Handbook Table 5-3a compression parallel to grain.",
-      "E": "Wood Handbook Table 5-3a bending modulus of elasticity."
+      "Fb_bending": 7.584233019,
+      "Ft_tension_parallel": 4.65396117075,
+      "Fv_shear_parallel": 1.20658252575,
+      "Fc_compression_perpendicular": 3.89553786885,
+      "Fc_compression_parallel": 9.997398070500001,
+      "E": 9652.660206
     },
     "karamba_material": {
-      "E_kN_cm2": 1370.0,
-      "G12_kN_cm2": 75.35,
-      "G13_kN_cm2": 72.61,
-      "gamma_kN_m3": 5.785923499999999,
-      "material_basis": "Wood Handbook clear-wood FEA reference material",
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
+      "E_kN_cm2": 965.2660205999999,
+      "G12_kN_cm2": 60.329126287499996,
+      "G13_kN_cm2": 60.329126287499996,
+      "gamma_kN_m3": 5.3936575,
+      "material_basis": "NDS graded-lumber record; provisional isotropic G = E/16"
     }
   },
   "usable_sawing_height_m": 3.674735120210668,
@@ -609,6 +604,7 @@
       "length_m": 3.674735120210668,
       "butt_diameter_cm": 30.1670613666189,
       "tip_diameter_cm": 20.915000412749244,
+      "slab_count": 5,
       "board_count": 5,
       "profile_station_count": 100,
       "minimum_profile_diameter_cm": 20.915000412749244
@@ -620,7 +616,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Slash pine",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_SLASH_PINE",
+      "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.674735120210668,
       "width_m": 0.049532658181548325,
       "thickness_m": 0.0381,
@@ -641,7 +637,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Slash pine",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_SLASH_PINE",
+      "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.674735120210668,
       "width_m": 0.17084291535363738,
       "thickness_m": 0.0381,
@@ -662,7 +658,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Slash pine",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_SLASH_PINE",
+      "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.674735120210668,
       "width_m": 0.20565046614712573,
       "thickness_m": 0.0381,
@@ -683,7 +679,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Slash pine",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_SLASH_PINE",
+      "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.674735120210668,
       "width_m": 0.17084291535363738,
       "thickness_m": 0.0381,
@@ -704,7 +700,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Slash pine",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_SLASH_PINE",
+      "material_id": "NDS2018_SOUTHERN_PINE",
       "length_m": 3.674735120210668,
       "width_m": 0.049532658181548325,
       "thickness_m": 0.0381,
@@ -723,7 +719,9 @@
   ],
   "summary": {
     "logs": 1,
+    "slabs": 5,
     "boards": 5,
+    "slab_volume_m3": 0.09050101444532956,
     "board_volume_m3": 0.09050101444532956
   }
 }

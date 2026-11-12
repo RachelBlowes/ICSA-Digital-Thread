@@ -1,5 +1,10 @@
 {
   "model_type": "plain_sawn_metric_tree_board_inventory",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility."
+  },
   "source": {
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Hemlock",
@@ -16,9 +21,10 @@
   "milling": {
     "log_length_m": 6.0,
     "kerf_mm": 3.175,
+    "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -566,39 +572,27 @@
     ]
   },
   "material": {
-    "id": "WOOD_HANDBOOK_HEMLOCK",
-    "name": "Hemlock clear wood at approximately 12% moisture content",
-    "source": "USDA Forest Products Laboratory, Wood Handbook: Wood as an Engineering Material, FPL-GTR-282 (2021), Chapter 5, Tables 5-1 and 5-3a",
-    "reference_conditions": "Clear-wood test data at approximately 12% moisture content; not graded-lumber design values.",
-    "clear_wood_properties": {
-      "specific_gravity_12_percent": 0.4,
-      "E_longitudinal_MPa": 8300.0,
-      "G_LR_MPa": 518.75,
-      "G_LT_MPa": 518.75,
-      "shear_modulus_basis": "E/16 isotropic approximation; Table 5-1 has no species-specific shear ratio",
-      "handbook_proxy": "Eastern hemlock"
-    },
+    "id": "NDS2018_EASTERN_HEMLOCK",
+    "name": "Eastern Hemlock, No. 2, nominal 2 in and wider",
+    "source": "2018 NDS Supplement, Tables 2.1, 4A, and 4B",
+    "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
+    "nds_species_group": "Eastern Hemlock",
+    "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+    "specific_gravity_oven_dry": 0.36,
     "clear_wood_screening_values_MPa": {
-      "Fb_bending": 61.0,
-      "Ft_tension_parallel": 61.0,
-      "Fv_shear_parallel": 7.3,
-      "Fc_compression_parallel": 37.3,
-      "E": 8300.0
-    },
-    "screening_value_notes": {
-      "Fb_bending": "Wood Handbook Table 5-3a modulus of rupture.",
-      "Ft_tension_parallel": "No tension-parallel value is tabulated in Table 5-3a; uses that species's modulus of rupture as a preliminary proxy.",
-      "Fv_shear_parallel": "Wood Handbook Table 5-3a shear parallel to grain.",
-      "Fc_compression_parallel": "Wood Handbook Table 5-3a compression parallel to grain.",
-      "E": "Wood Handbook Table 5-3a bending modulus of elasticity."
+      "Fb_bending": 3.96448544175,
+      "Ft_tension_parallel": 1.89605825475,
+      "Fv_shear_parallel": 0.9652660206,
+      "Fc_compression_perpendicular": 2.30974369215,
+      "Fc_compression_parallel": 5.68817476425,
+      "E": 7584.233019
     },
     "karamba_material": {
-      "E_kN_cm2": 830.0,
-      "G12_kN_cm2": 51.875,
-      "G13_kN_cm2": 51.875,
-      "gamma_kN_m3": 3.92266,
-      "material_basis": "Wood Handbook clear-wood FEA reference material",
-      "shear_modulus_basis": "E/16 isotropic approximation; Table 5-1 has no species-specific shear ratio"
+      "E_kN_cm2": 758.4233019,
+      "G12_kN_cm2": 47.40145636875,
+      "G13_kN_cm2": 47.40145636875,
+      "gamma_kN_m3": 3.530394,
+      "material_basis": "NDS graded-lumber record; provisional isotropic G = E/16"
     }
   },
   "usable_sawing_height_m": 4.362735799848169,
@@ -610,6 +604,7 @@
       "length_m": 4.362735799848169,
       "butt_diameter_cm": 24.969881365872485,
       "tip_diameter_cm": 18.18170502409871,
+      "slab_count": 3,
       "board_count": 3,
       "profile_station_count": 100,
       "minimum_profile_diameter_cm": 18.18170502409871
@@ -621,7 +616,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Hemlock",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_HEMLOCK",
+      "material_id": "NDS2018_EASTERN_HEMLOCK",
       "length_m": 4.362735799848169,
       "width_m": 0.1360184445519564,
       "thickness_m": 0.0381,
@@ -642,7 +637,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Hemlock",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_HEMLOCK",
+      "material_id": "NDS2018_EASTERN_HEMLOCK",
       "length_m": 4.362735799848169,
       "width_m": 0.1777802850665215,
       "thickness_m": 0.0381,
@@ -663,7 +658,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Hemlock",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_HEMLOCK",
+      "material_id": "NDS2018_EASTERN_HEMLOCK",
       "length_m": 4.362735799848169,
       "width_m": 0.1360184445519564,
       "thickness_m": 0.0381,
@@ -682,7 +677,9 @@
   ],
   "summary": {
     "logs": 1,
+    "slabs": 3,
     "boards": 3,
+    "slab_volume_m3": 0.07476871593622993,
     "board_volume_m3": 0.07476871593622993
   }
 }

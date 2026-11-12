@@ -35,7 +35,7 @@ from workflow.visualize_trees import render as render_trees
 # Project settings: edit these values, then run `python main.py`.
 # Command-line options remain available when you want a one-off variation.
 # ---------------------------------------------------------------------------
-SPAN_M = 10.0
+SPAN_M = 4.0
 RISE_SPAN_RATIO = 0.25
 TOP_CHORD_LOAD_KN_PER_M = 1.5
 BOTTOM_CHORD_LOAD_KN_PER_M = 0
@@ -46,7 +46,7 @@ PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity
 PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
     "outputs/visualizations/production_capacity_selected_topology.png"
 )
-TREE_SPECIES = "Loblolly pine"
+TREE_SPECIES = "Red maple"
 MATERIAL_SOURCE = "nds"
 TREE_SEED = 78
 TREE_STATIONS = 101
@@ -66,6 +66,9 @@ BOARD_THICKNESS_MM = 38.1
 #
 # One sampled tree per species, rather than a distribution:
 # python -m workflow.tree_capacity_comparison
+#
+# One fixed sampled tree over a range of spans:
+# python -m workflow.tree_span_capacity --tree-species "Red maple" --tree-seed 78 --spans 4 5 6 7 8
 
 
 def build_models(

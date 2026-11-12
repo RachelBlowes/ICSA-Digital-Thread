@@ -1,5 +1,10 @@
 {
   "model_type": "plain_sawn_metric_tree_board_inventory",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility."
+  },
   "source": {
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Bald cypress",
@@ -16,9 +21,10 @@
   "milling": {
     "log_length_m": 6.0,
     "kerf_mm": 3.175,
+    "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -566,38 +572,27 @@
     ]
   },
   "material": {
-    "id": "WOOD_HANDBOOK_BALD_CYPRESS",
-    "name": "Bald cypress clear wood at approximately 12% moisture content",
-    "source": "USDA Forest Products Laboratory, Wood Handbook: Wood as an Engineering Material, FPL-GTR-282 (2021), Chapter 5, Tables 5-1 and 5-3a",
-    "reference_conditions": "Clear-wood test data at approximately 12% moisture content; not graded-lumber design values.",
-    "clear_wood_properties": {
-      "specific_gravity_12_percent": 0.46,
-      "E_longitudinal_MPa": 9900.0,
-      "G_LR_MPa": 623.7,
-      "G_LT_MPa": 534.6,
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
-    },
+    "id": "NDS2018_BALDCYPRESS",
+    "name": "Baldcypress, No. 2, nominal 2 in and wider",
+    "source": "2018 NDS Supplement, Tables 2.1, 4A, and 4B",
+    "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
+    "nds_species_group": "Baldcypress",
+    "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+    "specific_gravity_oven_dry": 0.47,
     "clear_wood_screening_values_MPa": {
-      "Fb_bending": 73.0,
-      "Ft_tension_parallel": 73.0,
-      "Fv_shear_parallel": 6.9,
-      "Fc_compression_parallel": 43.9,
-      "E": 9900.0
-    },
-    "screening_value_notes": {
-      "Fb_bending": "Wood Handbook Table 5-3a modulus of rupture.",
-      "Ft_tension_parallel": "No tension-parallel value is tabulated in Table 5-3a; uses that species's modulus of rupture as a preliminary proxy.",
-      "Fv_shear_parallel": "Wood Handbook Table 5-3a shear parallel to grain.",
-      "Fc_compression_parallel": "Wood Handbook Table 5-3a compression parallel to grain.",
-      "E": "Wood Handbook Table 5-3a bending modulus of elasticity."
+      "Fb_bending": 5.68817476425,
+      "Ft_tension_parallel": 3.1026407805000003,
+      "Fv_shear_parallel": 1.1031611664,
+      "Fc_compression_perpendicular": 4.24027573335,
+      "Fc_compression_parallel": 6.2052815610000005,
+      "E": 8963.184477
     },
     "karamba_material": {
-      "E_kN_cm2": 990.0,
-      "G12_kN_cm2": 62.370000000000005,
-      "G13_kN_cm2": 53.46,
-      "gamma_kN_m3": 4.511059,
-      "material_basis": "Wood Handbook clear-wood FEA reference material",
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
+      "E_kN_cm2": 896.3184477,
+      "G12_kN_cm2": 56.01990298125,
+      "G13_kN_cm2": 56.01990298125,
+      "gamma_kN_m3": 4.609125499999999,
+      "material_basis": "NDS graded-lumber record; provisional isotropic G = E/16"
     }
   },
   "usable_sawing_height_m": 4.709689356084931,
@@ -609,6 +604,7 @@
       "length_m": 4.709689356084931,
       "butt_diameter_cm": 61.082754818017165,
       "tip_diameter_cm": 38.755492231990225,
+      "slab_count": 9,
       "board_count": 9,
       "profile_station_count": 100,
       "minimum_profile_diameter_cm": 38.755492231990225
@@ -620,7 +616,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.12063966103394622,
       "thickness_m": 0.0381,
@@ -641,7 +637,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.2618124430090851,
       "thickness_m": 0.0381,
@@ -662,7 +658,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.3300129964325427,
       "thickness_m": 0.0381,
@@ -683,7 +679,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.3682966132268738,
       "thickness_m": 0.0381,
@@ -704,7 +700,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.3856775956863264,
       "thickness_m": 0.0381,
@@ -725,7 +721,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.3682966132268738,
       "thickness_m": 0.0381,
@@ -746,7 +742,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.3300129964325427,
       "thickness_m": 0.0381,
@@ -767,7 +763,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.2618124430090851,
       "thickness_m": 0.0381,
@@ -788,7 +784,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Bald cypress",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_BALD_CYPRESS",
+      "material_id": "NDS2018_BALDCYPRESS",
       "length_m": 4.709689356084931,
       "width_m": 0.12063966103394622,
       "thickness_m": 0.0381,
@@ -807,7 +803,9 @@
   ],
   "summary": {
     "logs": 1,
+    "slabs": 9,
     "boards": 9,
+    "slab_volume_m3": 0.45706762331255846,
     "board_volume_m3": 0.45706762331255846
   }
 }

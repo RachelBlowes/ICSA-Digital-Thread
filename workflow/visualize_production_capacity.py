@@ -50,6 +50,93 @@ def board_label(board_id: str) -> str:
     return board_id
 
 
+def _unit_vector(delta_x: float, delta_z: float) -> tuple[float, float]:
+    """Return a unit vector in the planar truss view."""
+    length = hypot(delta_x, delta_z)
+    if length <= 1e-12:
+        raise ValueError("Truss member has zero length")
+    return delta_x / length, delta_z / length
+
+
+def _chord_miter_normal(
+    member: dict[str, Any],
+    node_id: str,
+    nodes: dict[str, list[float]],
+    members: list[dict[str, Any]],
+) -> tuple[float, float]:
+    """Return a chord-end miter-face normal, or a square-cut fallback."""
+    other_id = (
+        member["end_node"] if member["start_node"] == node_id
+        else member["start_node"]
+    )
+    node, other = nodes[node_id], nodes[other_id]
+    outward_x, outward_z = _unit_vector(other[0] - node[0], other[2] - node[2])
+    neighbours = [
+        candidate for candidate in members
+        if candidate["id"] != member["id"]
+        and candidate["group"] == member["group"]
+        and node_id in {candidate["start_node"], candidate["end_node"]}
+    ]
+    if len(neighbours) != 1:
+        return outward_x, outward_z
+
+    neighbour = neighbours[0]
+    neighbour_other_id = (
+        neighbour["end_node"] if neighbour["start_node"] == node_id
+        else neighbour["start_node"]
+    )
+    neighbour_other = nodes[neighbour_other_id]
+    neighbour_x, neighbour_z = _unit_vector(
+        neighbour_other[0] - node[0], neighbour_other[2] - node[2]
+    )
+    # The bisecting cut face separates two chord centre lines at their joint.
+    normal_x, normal_z = outward_x - neighbour_x, outward_z - neighbour_z
+    if hypot(normal_x, normal_z) <= 1e-12:
+        return outward_x, outward_z
+    return _unit_vector(normal_x, normal_z)
+
+
+def _mitered_member_profile(
+    member: dict[str, Any],
+    nodes: dict[str, list[float]],
+    members: list[dict[str, Any]],
+    depth_m: float,
+) -> list[tuple[float, float]]:
+    """Return a physical-depth board profile with chord joints mitered."""
+    start, end = nodes[member["start_node"]], nodes[member["end_node"]]
+    direction_x, direction_z = _unit_vector(end[0] - start[0], end[2] - start[2])
+    normal_x, normal_z = -direction_z, direction_x
+    start_cut = _chord_miter_normal(member, member["start_node"], nodes, members)
+    end_cut = _chord_miter_normal(member, member["end_node"], nodes, members)
+    half_depth = depth_m / 2.0
+
+    def cut_corner(point: list[float], side: float, cut_normal: tuple[float, float]) -> tuple[float, float]:
+        offset_x, offset_z = side * half_depth * normal_x, side * half_depth * normal_z
+        denominator = direction_x * cut_normal[0] + direction_z * cut_normal[1]
+        if abs(denominator) <= 1e-12:
+            # A face parallel to the member cannot define an end cut; retain
+            # the square-cut location in that degenerate case.
+            return point[0] + offset_x, point[2] + offset_z
+        shift = -(offset_x * cut_normal[0] + offset_z * cut_normal[1]) / denominator
+        return (
+            point[0] + offset_x + shift * direction_x,
+            point[2] + offset_z + shift * direction_z,
+        )
+
+    return [
+        cut_corner(start, 1.0, start_cut),
+        cut_corner(end, 1.0, end_cut),
+        cut_corner(end, -1.0, end_cut),
+        cut_corner(start, -1.0, start_cut),
+    ]
+
+
+def _display_member_order(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Draw web members first so chord boards visually cap their ends."""
+    priority = {"top_chord": 2, "bottom_chord": 2}
+    return sorted(members, key=lambda member: priority.get(member["group"], 1))
+
+
 def draw_stem(axis: Any, inventory: dict[str, Any]) -> None:
     """Draw the usable stem broken into its logged segments."""
     logs = inventory["logs"]
@@ -192,23 +279,14 @@ def draw_topology_capacity(
         for index, blank_type in enumerate(blank_types)
     }
 
-    for member in members:
+    for member in _display_member_order(members):
         start = nodes[member["start_node"]]
         end = nodes[member["end_node"]]
         blank_type = type_by_member.get(member["id"])
         if blank_type:
             depth = float(blank_type["depth_m"])
             color = type_colors[blank_type["type_id"]]
-            delta_x, delta_z = float(end[0] - start[0]), float(end[2] - start[2])
-            length = hypot(delta_x, delta_z)
-            normal_x, normal_z = -delta_z / length, delta_x / length
-            half_depth = depth / 2.0
-            profile = [
-                (start[0] + normal_x * half_depth, start[2] + normal_z * half_depth),
-                (end[0] + normal_x * half_depth, end[2] + normal_z * half_depth),
-                (end[0] - normal_x * half_depth, end[2] - normal_z * half_depth),
-                (start[0] - normal_x * half_depth, start[2] - normal_z * half_depth),
-            ]
+            profile = _mitered_member_profile(member, nodes, members, depth)
             axis.add_patch(
                 Polygon(profile, closed=True, facecolor=color, edgecolor=color,
                         linewidth=.28, zorder=2)
@@ -346,25 +424,14 @@ def draw_primary_truss(axis: Any, model: dict[str, Any], report: dict[str, Any])
     }
     blanks = report.get("blank_types", [])
     colors = {blank["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)] for index, blank in enumerate(blanks)}
-    for member in model["members"]:
+    members = model["members"]
+    for member in _display_member_order(members):
         start, end = nodes[member["start_node"]], nodes[member["end_node"]]
         blank = by_member.get(member["id"])
         color = colors.get(blank["type_id"], PALE) if blank else PALE
         if blank:
             depth = float(blank["depth_m"])
-            delta_x, delta_z = float(end[0] - start[0]), float(end[2] - start[2])
-            length = hypot(delta_x, delta_z)
-            # Offset the member centreline by half its actual board depth in
-            # model metres. With an equal-aspect axis, this is a physical
-            # section profile relative to the truss span, not a point width.
-            normal_x, normal_z = -delta_z / length, delta_x / length
-            half_depth = depth / 2.0
-            profile = [
-                (start[0] + normal_x * half_depth, start[2] + normal_z * half_depth),
-                (end[0] + normal_x * half_depth, end[2] + normal_z * half_depth),
-                (end[0] - normal_x * half_depth, end[2] - normal_z * half_depth),
-                (start[0] - normal_x * half_depth, start[2] - normal_z * half_depth),
-            ]
+            profile = _mitered_member_profile(member, nodes, members, depth)
             axis.add_patch(
                 Polygon(profile, closed=True, facecolor=color, edgecolor=color,
                         linewidth=.35, zorder=2)

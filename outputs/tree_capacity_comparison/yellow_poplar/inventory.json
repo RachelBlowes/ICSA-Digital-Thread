@@ -1,5 +1,10 @@
 {
   "model_type": "plain_sawn_metric_tree_board_inventory",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility."
+  },
   "source": {
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Yellow-poplar",
@@ -16,9 +21,10 @@
   "milling": {
     "log_length_m": 6.0,
     "kerf_mm": 3.175,
+    "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -566,38 +572,27 @@
     ]
   },
   "material": {
-    "id": "WOOD_HANDBOOK_YELLOW_POPLAR",
-    "name": "Yellow-poplar clear wood at approximately 12% moisture content",
-    "source": "USDA Forest Products Laboratory, Wood Handbook: Wood as an Engineering Material, FPL-GTR-282 (2021), Chapter 5, Tables 5-1 and 5-3a",
-    "reference_conditions": "Clear-wood test data at approximately 12% moisture content; not graded-lumber design values.",
-    "clear_wood_properties": {
-      "specific_gravity_12_percent": 0.42,
-      "E_longitudinal_MPa": 10900.0,
-      "G_LR_MPa": 817.5,
-      "G_LT_MPa": 752.1,
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
-    },
+    "id": "NDS2018_YELLOW_POPLAR",
+    "name": "Yellow Poplar, No. 2, nominal 2 in and wider",
+    "source": "2018 NDS Supplement, Tables 2.1, 4A, and 4B",
+    "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
+    "nds_species_group": "Yellow Poplar",
+    "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+    "specific_gravity_oven_dry": 0.43,
     "clear_wood_screening_values_MPa": {
-      "Fb_bending": 70.0,
-      "Ft_tension_parallel": 70.0,
-      "Fv_shear_parallel": 8.2,
-      "Fc_compression_parallel": 38.2,
-      "E": 10900.0
-    },
-    "screening_value_notes": {
-      "Fb_bending": "Wood Handbook Table 5-3a modulus of rupture.",
-      "Ft_tension_parallel": "No tension-parallel value is tabulated in Table 5-3a; uses that species's modulus of rupture as a preliminary proxy.",
-      "Fv_shear_parallel": "Wood Handbook Table 5-3a shear parallel to grain.",
-      "Fc_compression_parallel": "Wood Handbook Table 5-3a compression parallel to grain.",
-      "E": "Wood Handbook Table 5-3a bending modulus of elasticity."
+      "Fb_bending": 4.826330103,
+      "Ft_tension_parallel": 2.757902916,
+      "Fv_shear_parallel": 0.99973980705,
+      "Fc_compression_perpendicular": 2.8957980618,
+      "Fc_compression_parallel": 3.96448544175,
+      "E": 8963.184477
     },
     "karamba_material": {
-      "E_kN_cm2": 1090.0,
-      "G12_kN_cm2": 81.75,
-      "G13_kN_cm2": 75.21000000000001,
-      "gamma_kN_m3": 4.118792999999999,
-      "material_basis": "Wood Handbook clear-wood FEA reference material",
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
+      "E_kN_cm2": 896.3184477,
+      "G12_kN_cm2": 56.01990298125,
+      "G13_kN_cm2": 56.01990298125,
+      "gamma_kN_m3": 4.2168595,
+      "material_basis": "NDS graded-lumber record; provisional isotropic G = E/16"
     }
   },
   "usable_sawing_height_m": 5.185728911444986,
@@ -609,6 +604,7 @@
       "length_m": 5.185728911444986,
       "butt_diameter_cm": 52.651086344394365,
       "tip_diameter_cm": 41.82795436154593,
+      "slab_count": 9,
       "board_count": 9,
       "profile_station_count": 100,
       "minimum_profile_diameter_cm": 41.82795436154592
@@ -620,7 +616,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.19827477551911846,
       "thickness_m": 0.0381,
@@ -641,7 +637,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.3054582035355358,
       "thickness_m": 0.0381,
@@ -662,7 +658,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.36560571194547387,
       "thickness_m": 0.0381,
@@ -683,7 +679,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.4005013784085603,
       "thickness_m": 0.0381,
@@ -704,7 +700,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.4165407142251005,
       "thickness_m": 0.0381,
@@ -725,7 +721,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.4005013784085603,
       "thickness_m": 0.0381,
@@ -746,7 +742,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.36560571194547387,
       "thickness_m": 0.0381,
@@ -767,7 +763,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.3054582035355358,
       "thickness_m": 0.0381,
@@ -788,7 +784,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Yellow-poplar",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_YELLOW_POPLAR",
+      "material_id": "NDS2018_YELLOW_POPLAR",
       "length_m": 5.185728911444986,
       "width_m": 0.19827477551911846,
       "thickness_m": 0.0381,
@@ -807,7 +803,9 @@
   ],
   "summary": {
     "logs": 1,
+    "slabs": 9,
     "boards": 9,
+    "slab_volume_m3": 0.5840790939517034,
     "board_volume_m3": 0.5840790939517034
   }
 }

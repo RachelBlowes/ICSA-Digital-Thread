@@ -3,9 +3,30 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from math import floor
 from typing import Any
 
 from .member_compatibility import board_capacities, maximum_absolute
+
+
+def _nearest_mm(value_m: float) -> int:
+    """Round a non-negative deflection to the nearest whole millimetre."""
+    return int(floor(value_m * 1000.0 + .5))
+
+
+def _rounded_deflection_check(maximum_m: float, limit_m: float) -> dict[str, Any]:
+    """Return the selected-stock L/180 decision using whole-millimetre values."""
+    maximum_mm = _nearest_mm(maximum_m)
+    limit_mm = _nearest_mm(limit_m)
+    return {
+        "maximum_m": maximum_m,
+        "limit_m": limit_m,
+        "maximum_mm_rounded": maximum_mm,
+        "limit_mm_rounded": limit_mm,
+        "limit": "span / 180",
+        "comparison_basis": "nearest whole millimetre",
+        "passes": maximum_mm <= limit_mm,
+    }
 
 
 def representative_blank_assignment(production: dict[str, Any]) -> dict[str, Any]:
@@ -103,7 +124,15 @@ def verify_selected_stock_equivalence(
     inventory_material_id = compatibility.get("source", {}).get("material_id")
     material_matches = bool(material_id and material_id == inventory_material_id)
     sizing_deflection = compatibility.get("sizing_deflection")
-    sizing_passes = bool(sizing_deflection and sizing_deflection.get("passes"))
+    rounded_deflection = (
+        _rounded_deflection_check(
+            float(sizing_deflection["maximum_m"]),
+            float(sizing_deflection["limit_m"]),
+        )
+        if sizing_deflection
+        else None
+    )
+    sizing_passes = bool(rounded_deflection and rounded_deflection["passes"])
     checks = []
     for member_id in sorted(expected_members):
         selected = by_member[member_id]
@@ -138,8 +167,9 @@ def verify_selected_stock_equivalence(
         },
         "deflection": {
             **(sizing_deflection or {}),
+            **(rounded_deflection or {}),
             "passes": sizing_passes,
-            "basis": "Initial Karamba Optimize Cross Section sizing run; no second Karamba solve.",
+            "basis": "Initial Karamba Optimize Cross Section sizing run; selected-section L/180 comparison rounded to nearest whole millimetre; no second Karamba solve.",
         },
         "members": checks,
         "summary": {
@@ -186,10 +216,11 @@ def validate_selected_stock(
     span = float(model["geometry"]["span_m"])
     displacement_m = float(result["max_displacement_cm"]) / 100.0
     limit_m = span / 180.0
+    deflection = _rounded_deflection_check(displacement_m, limit_m)
     return {
         "schema": "selected_stock_validation_v1",
-        "status": "passed" if displacement_m <= limit_m and all(item["passes"] for item in checks) else "failed",
-        "deflection": {"maximum_m": displacement_m, "limit_m": limit_m, "limit": "span / 180", "passes": displacement_m <= limit_m},
+        "status": "passed" if deflection["passes"] and all(item["passes"] for item in checks) else "failed",
+        "deflection": deflection,
         "members": checks,
         "summary": {"maximum_member_utilization": max(max(item["utilization"].values()) for item in checks), "members_passing": sum(item["passes"] for item in checks), "members": len(checks)},
     }

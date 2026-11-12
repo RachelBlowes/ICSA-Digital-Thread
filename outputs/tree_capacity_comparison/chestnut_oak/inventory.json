@@ -1,5 +1,10 @@
 {
   "model_type": "plain_sawn_metric_tree_board_inventory",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established boards/board_* JSON keys identify physical slabs and are retained for backward compatibility."
+  },
   "source": {
     "tree_model": "outputs/trees/generated_trees.json",
     "tree_species": "Chestnut oak",
@@ -16,9 +21,10 @@
   "milling": {
     "log_length_m": 6.0,
     "kerf_mm": 3.175,
+    "slab_thickness_mm": 38.1,
     "board_thickness_mm": 38.1,
     "usable_stem_limit": "ground to crown-base height",
-    "sawing_assumptions": "centred plain-sawn board, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
+    "sawing_assumptions": "centred plain-sawn slab, parallel saw bands, conservative minimum width over actual taper profile, zero crosscut kerf and trim allowance"
   },
   "tree": {
     "model_type": "axisymmetric_tree_stem_simple_taper",
@@ -566,39 +572,27 @@
     ]
   },
   "material": {
-    "id": "WOOD_HANDBOOK_CHESTNUT_OAK",
-    "name": "Chestnut oak clear wood at approximately 12% moisture content",
-    "source": "USDA Forest Products Laboratory, Wood Handbook: Wood as an Engineering Material, FPL-GTR-282 (2021), Chapter 5, Tables 5-1 and 5-3a",
-    "reference_conditions": "Clear-wood test data at approximately 12% moisture content; not graded-lumber design values.",
-    "clear_wood_properties": {
-      "specific_gravity_12_percent": 0.66,
-      "E_longitudinal_MPa": 11000.0,
-      "G_LR_MPa": 945.9999999999999,
-      "G_LT_MPa": 945.9999999999999,
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio",
-      "handbook_proxy": "Chestnut oak; white-oak G ratio"
-    },
+    "id": "NDS2018_WHITE_OAK",
+    "name": "White Oak, No. 2, nominal 2 in and wider",
+    "source": "2018 NDS Supplement, Tables 2.1, 4A, and 4B",
+    "species_grouping_source": "CSV/Tree Species Groupings.csv (Include? = Y)",
+    "nds_species_group": "White Oak",
+    "reference_conditions": "No. 2 visual dimension lumber; normal duration; dry service.",
+    "specific_gravity_oven_dry": 0.73,
     "clear_wood_screening_values_MPa": {
-      "Fb_bending": 92.0,
-      "Ft_tension_parallel": 92.0,
-      "Fv_shear_parallel": 10.3,
-      "Fc_compression_parallel": 47.1,
-      "E": 11000.0
-    },
-    "screening_value_notes": {
-      "Fb_bending": "Wood Handbook Table 5-3a modulus of rupture.",
-      "Ft_tension_parallel": "No tension-parallel value is tabulated in Table 5-3a; uses that species's modulus of rupture as a preliminary proxy.",
-      "Fv_shear_parallel": "Wood Handbook Table 5-3a shear parallel to grain.",
-      "Fc_compression_parallel": "Wood Handbook Table 5-3a compression parallel to grain.",
-      "E": "Wood Handbook Table 5-3a bending modulus of elasticity."
+      "Fb_bending": 5.8605436965,
+      "Ft_tension_parallel": 3.447378645,
+      "Fv_shear_parallel": 1.5168466038000001,
+      "Fc_compression_perpendicular": 5.515805832,
+      "Fc_compression_parallel": 4.826330103,
+      "E": 6205.281561
     },
     "karamba_material": {
-      "E_kN_cm2": 1100.0,
-      "G12_kN_cm2": 94.6,
-      "G13_kN_cm2": 94.6,
-      "gamma_kN_m3": 6.472389,
-      "material_basis": "Wood Handbook clear-wood FEA reference material",
-      "shear_modulus_basis": "Wood Handbook Table 5-1 elastic ratio"
+      "E_kN_cm2": 620.5281560999999,
+      "G12_kN_cm2": 38.783009756249996,
+      "G13_kN_cm2": 38.783009756249996,
+      "gamma_kN_m3": 7.1588544999999995,
+      "material_basis": "NDS graded-lumber record; provisional isotropic G = E/16"
     }
   },
   "usable_sawing_height_m": 3.1555314043530442,
@@ -610,6 +604,7 @@
       "length_m": 3.1555314043530442,
       "butt_diameter_cm": 16.25637488019408,
       "tip_diameter_cm": 9.818560624752775,
+      "slab_count": 1,
       "board_count": 1,
       "profile_station_count": 100,
       "minimum_profile_diameter_cm": 9.818560624752775
@@ -621,7 +616,7 @@
       "source_log_id": "log_01",
       "source_tree_species": "Chestnut oak",
       "source_tree_scenario": "sampled",
-      "material_id": "WOOD_HANDBOOK_CHESTNUT_OAK",
+      "material_id": "NDS2018_WHITE_OAK",
       "length_m": 3.1555314043530442,
       "width_m": 0.09049200668674864,
       "thickness_m": 0.0381,
@@ -640,7 +635,9 @@
   ],
   "summary": {
     "logs": 1,
+    "slabs": 1,
     "boards": 1,
+    "slab_volume_m3": 0.010879469056726815,
     "board_volume_m3": 0.010879469056726815
   }
 }

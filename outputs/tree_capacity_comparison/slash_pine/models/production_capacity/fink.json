@@ -1,42 +1,59 @@
 {
   "schema": "truss_production_capacity_v5",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs."
+  },
   "topology": "fink",
-  "status": "completed",
+  "status": "no_feasible_truss_found",
   "capacity_type": "feasible_lower_bound_under_column_generation_model",
   "assumptions": {
     "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
-    "member_multiplicity": "patterns allow repeated copies of every blank type",
+    "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
     "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
     "cut_kerf_m": 0.003175,
-    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both blank dimensions",
-    "scope": "Finite inventory, listed blank types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
+    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+    "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
   },
   "pattern_enumeration_complete_for_guillotine_pool": false,
   "blank_types": [
     {
       "type_id": "T01",
-      "length_m": 1.168033989,
-      "depth_m": 0.0381,
+      "length_m": 1.913389981,
+      "depth_m": 0.0481,
       "thickness_m": 0.0381,
-      "area_m2": 0.0445020949809,
-      "quantity_per_truss": 4,
+      "area_m2": 0.09203405808609999,
+      "quantity_per_truss": 2,
       "member_ids": [
         "D1",
-        "D4",
-        "TC0",
-        "TC3"
+        "D4"
       ],
       "demand_type_ids": [
-        "D03",
-        "D05"
+        "D03"
       ]
     },
     {
       "type_id": "T02",
-      "length_m": 1.852775638,
+      "length_m": 1.913389981,
+      "depth_m": 0.1631,
+      "thickness_m": 0.0381,
+      "area_m2": 0.31207390590109996,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC0",
+        "TC3"
+      ],
+      "demand_type_ids": [
+        "D05"
+      ]
+    },
+    {
+      "type_id": "T03",
+      "length_m": 3.054626063,
       "depth_m": 0.0381,
       "thickness_m": 0.0381,
-      "area_m2": 0.0705907518078,
+      "area_m2": 0.11638125300030001,
       "quantity_per_truss": 2,
       "member_ids": [
         "D2",
@@ -47,28 +64,40 @@
       ]
     },
     {
-      "type_id": "T03",
-      "length_m": 2.05,
-      "depth_m": 0.0381,
+      "type_id": "T04",
+      "length_m": 3.383333333,
+      "depth_m": 0.050624265,
       "thickness_m": 0.0381,
-      "area_m2": 0.078105,
-      "quantity_per_truss": 3,
+      "area_m2": 0.17127876323312524,
+      "quantity_per_truss": 1,
       "member_ids": [
-        "BC1",
-        "BC0",
-        "BC2"
+        "BC1"
       ],
       "demand_type_ids": [
-        "D01",
         "D02"
       ]
     },
     {
-      "type_id": "T04",
-      "length_m": 2.286067977,
-      "depth_m": 0.0781,
+      "type_id": "T05",
+      "length_m": 3.383333333,
+      "depth_m": 0.083979763,
       "thickness_m": 0.0381,
-      "area_m2": 0.1785419090037,
+      "area_m2": 0.2841315314553401,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "BC0",
+        "BC2"
+      ],
+      "demand_type_ids": [
+        "D01"
+      ]
+    },
+    {
+      "type_id": "T06",
+      "length_m": 3.776779962,
+      "depth_m": 0.4681,
+      "thickness_m": 0.0381,
+      "area_m2": 1.7679107002122,
       "quantity_per_truss": 2,
       "member_ids": [
         "TC1",
@@ -80,438 +109,29 @@
     }
   ],
   "summary": {
+    "physical_slabs": 5,
     "physical_boards": 5,
     "stock_groups": 3,
-    "blank_types_per_truss": 4,
+    "lumber_board_types_per_truss": 6,
+    "blank_types_per_truss": 6,
+    "lumber_boards_per_truss": 11,
     "member_blanks_per_truss": 11,
-    "generated_patterns": 46,
+    "generated_patterns": 0,
     "total_board_area_m2": 2.375354709851169,
-    "one_truss_blank_area_m2": 0.9105887015466,
-    "area_upper_bound_trusses": 2,
-    "proved_feasible_truss_count": 1,
+    "one_truss_blank_area_m2": 5.3163416605432054,
+    "area_upper_bound_trusses": 0,
+    "proved_feasible_truss_count": 0,
     "maximum_truss_count_proven": false,
     "maximum_within_search_bound_proven": true,
-    "capacity_search_lower_bound_trusses": 1,
-    "capacity_search_upper_bound_trusses": 1,
-    "production_capacity_seconds": 0.029060300439596176
+    "capacity_search_lower_bound_trusses": 0,
+    "capacity_search_upper_bound_trusses": 0,
+    "production_capacity_seconds": 0.00015949970111250877
   },
-  "runs": [
-    {
-      "generated_columns": 24,
-      "iterations": [
-        {
-          "phase": 1,
-          "objective": 6.0,
-          "added": 3,
-          "columns": 14,
-          "min_reduced_cost": -11.0
-        },
-        {
-          "phase": 1,
-          "objective": 2.333333333333332,
-          "added": 3,
-          "columns": 17,
-          "min_reduced_cost": -3.333333333333333
-        },
-        {
-          "phase": 1,
-          "objective": 0.6666666666666665,
-          "added": 3,
-          "columns": 20,
-          "min_reduced_cost": -3.333333333333333
-        },
-        {
-          "phase": 1,
-          "objective": 0.0,
-          "added": 0,
-          "columns": 20,
-          "min_reduced_cost": 0.0
-        },
-        {
-          "phase": 2,
-          "objective": 4.0,
-          "added": 2,
-          "columns": 22,
-          "min_reduced_cost": -5.0
-        },
-        {
-          "phase": 2,
-          "objective": 2.0,
-          "added": 1,
-          "columns": 23,
-          "min_reduced_cost": -0.125
-        },
-        {
-          "phase": 2,
-          "objective": 2.0,
-          "added": 1,
-          "columns": 24,
-          "min_reduced_cost": -0.20000000000000018
-        },
-        {
-          "phase": 2,
-          "objective": 2.0,
-          "added": 0,
-          "columns": 24,
-          "min_reduced_cost": -5.551115123125783e-17
-        }
-      ],
-      "lp_solve_seconds": 0.009695499669760466,
-      "pricing_seconds": 0.0027913996018469334,
-      "lp_certified": true,
-      "infeasibility_certified": false,
-      "has_incumbent": true,
-      "selected_patterns": [
-        {
-          "board_id": "slash_pine_sampled_log_01_board_002",
-          "stock_group_id": "S002",
-          "type_counts": {
-            "T01": 4,
-            "T03": 3
-          },
-          "layout": [
-            {
-              "type_id": "T01",
-              "x_m": 0.0,
-              "y_m": 0.0,
-              "length_m": 1.168033989,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T01",
-              "x_m": 0.0,
-              "y_m": 0.041275,
-              "length_m": 1.168033989,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T01",
-              "x_m": 0.0,
-              "y_m": 0.08255,
-              "length_m": 1.168033989,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T01",
-              "x_m": 0.0,
-              "y_m": 0.12382499999999999,
-              "length_m": 1.168033989,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T03",
-              "x_m": 1.171208989,
-              "y_m": 0.0,
-              "length_m": 2.05,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T03",
-              "x_m": 1.171208989,
-              "y_m": 0.041275,
-              "length_m": 2.05,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T03",
-              "x_m": 1.171208989,
-              "y_m": 0.08255,
-              "length_m": 2.05,
-              "depth_m": 0.0381
-            }
-          ]
-        },
-        {
-          "board_id": "slash_pine_sampled_log_01_board_004",
-          "stock_group_id": "S002",
-          "type_counts": {
-            "T04": 2
-          },
-          "layout": [
-            {
-              "type_id": "T04",
-              "x_m": 1.171208989,
-              "y_m": 0.0,
-              "length_m": 2.286067977,
-              "depth_m": 0.0781
-            },
-            {
-              "type_id": "T04",
-              "x_m": 1.171208989,
-              "y_m": 0.081275,
-              "length_m": 2.286067977,
-              "depth_m": 0.0781
-            }
-          ]
-        },
-        {
-          "board_id": "slash_pine_sampled_log_01_board_003",
-          "stock_group_id": "S003",
-          "type_counts": {
-            "T02": 2
-          },
-          "layout": [
-            {
-              "type_id": "T02",
-              "x_m": 1.171208989,
-              "y_m": 0.0,
-              "length_m": 1.852775638,
-              "depth_m": 0.0381
-            },
-            {
-              "type_id": "T02",
-              "x_m": 1.171208989,
-              "y_m": 0.041275,
-              "length_m": 1.852775638,
-              "depth_m": 0.0381
-            }
-          ]
-        }
-      ],
-      "integer_solve_seconds": 0.007015899755060673,
-      "status": "optimal",
-      "boards_used": 3,
-      "integer_lower_bound": 2,
-      "integer_optimal": false,
-      "message": "Feasible restricted-master plan; global integer optimality unresolved",
-      "solve_seconds": 0.020003399811685085,
-      "truss_count": 1
-    },
-    {
-      "generated_columns": 22,
-      "iterations": [
-        {
-          "phase": 1,
-          "objective": 17.0,
-          "added": 3,
-          "columns": 14,
-          "min_reduced_cost": -11.0
-        },
-        {
-          "phase": 1,
-          "objective": 9.666666666666664,
-          "added": 3,
-          "columns": 17,
-          "min_reduced_cost": -3.333333333333333
-        },
-        {
-          "phase": 1,
-          "objective": 6.333333333333333,
-          "added": 3,
-          "columns": 20,
-          "min_reduced_cost": -3.333333333333333
-        },
-        {
-          "phase": 1,
-          "objective": 3.0,
-          "added": 2,
-          "columns": 22,
-          "min_reduced_cost": -1.25
-        },
-        {
-          "phase": 1,
-          "objective": 1.5,
-          "added": 0,
-          "columns": 22,
-          "min_reduced_cost": 0.0
-        }
-      ],
-      "lp_solve_seconds": 0.005715099163353443,
-      "pricing_seconds": 0.0026177000254392624,
-      "lp_certified": false,
-      "infeasibility_certified": true,
-      "has_incumbent": false,
-      "selected_patterns": [],
-      "status": "infeasible",
-      "message": "Full pricing LP infeasible",
-      "solve_seconds": 0.008719699922949076,
-      "truss_count": 2
-    }
-  ],
-  "best_solution": {
-    "generated_columns": 24,
-    "iterations": [
-      {
-        "phase": 1,
-        "objective": 6.0,
-        "added": 3,
-        "columns": 14,
-        "min_reduced_cost": -11.0
-      },
-      {
-        "phase": 1,
-        "objective": 2.333333333333332,
-        "added": 3,
-        "columns": 17,
-        "min_reduced_cost": -3.333333333333333
-      },
-      {
-        "phase": 1,
-        "objective": 0.6666666666666665,
-        "added": 3,
-        "columns": 20,
-        "min_reduced_cost": -3.333333333333333
-      },
-      {
-        "phase": 1,
-        "objective": 0.0,
-        "added": 0,
-        "columns": 20,
-        "min_reduced_cost": 0.0
-      },
-      {
-        "phase": 2,
-        "objective": 4.0,
-        "added": 2,
-        "columns": 22,
-        "min_reduced_cost": -5.0
-      },
-      {
-        "phase": 2,
-        "objective": 2.0,
-        "added": 1,
-        "columns": 23,
-        "min_reduced_cost": -0.125
-      },
-      {
-        "phase": 2,
-        "objective": 2.0,
-        "added": 1,
-        "columns": 24,
-        "min_reduced_cost": -0.20000000000000018
-      },
-      {
-        "phase": 2,
-        "objective": 2.0,
-        "added": 0,
-        "columns": 24,
-        "min_reduced_cost": -5.551115123125783e-17
-      }
-    ],
-    "lp_solve_seconds": 0.009695499669760466,
-    "pricing_seconds": 0.0027913996018469334,
-    "lp_certified": true,
-    "infeasibility_certified": false,
-    "has_incumbent": true,
-    "selected_patterns": [
-      {
-        "board_id": "slash_pine_sampled_log_01_board_002",
-        "stock_group_id": "S002",
-        "type_counts": {
-          "T01": 4,
-          "T03": 3
-        },
-        "layout": [
-          {
-            "type_id": "T01",
-            "x_m": 0.0,
-            "y_m": 0.0,
-            "length_m": 1.168033989,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T01",
-            "x_m": 0.0,
-            "y_m": 0.041275,
-            "length_m": 1.168033989,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T01",
-            "x_m": 0.0,
-            "y_m": 0.08255,
-            "length_m": 1.168033989,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T01",
-            "x_m": 0.0,
-            "y_m": 0.12382499999999999,
-            "length_m": 1.168033989,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T03",
-            "x_m": 1.171208989,
-            "y_m": 0.0,
-            "length_m": 2.05,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T03",
-            "x_m": 1.171208989,
-            "y_m": 0.041275,
-            "length_m": 2.05,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T03",
-            "x_m": 1.171208989,
-            "y_m": 0.08255,
-            "length_m": 2.05,
-            "depth_m": 0.0381
-          }
-        ]
-      },
-      {
-        "board_id": "slash_pine_sampled_log_01_board_004",
-        "stock_group_id": "S002",
-        "type_counts": {
-          "T04": 2
-        },
-        "layout": [
-          {
-            "type_id": "T04",
-            "x_m": 1.171208989,
-            "y_m": 0.0,
-            "length_m": 2.286067977,
-            "depth_m": 0.0781
-          },
-          {
-            "type_id": "T04",
-            "x_m": 1.171208989,
-            "y_m": 0.081275,
-            "length_m": 2.286067977,
-            "depth_m": 0.0781
-          }
-        ]
-      },
-      {
-        "board_id": "slash_pine_sampled_log_01_board_003",
-        "stock_group_id": "S003",
-        "type_counts": {
-          "T02": 2
-        },
-        "layout": [
-          {
-            "type_id": "T02",
-            "x_m": 1.171208989,
-            "y_m": 0.0,
-            "length_m": 1.852775638,
-            "depth_m": 0.0381
-          },
-          {
-            "type_id": "T02",
-            "x_m": 1.171208989,
-            "y_m": 0.041275,
-            "length_m": 1.852775638,
-            "depth_m": 0.0381
-          }
-        ]
-      }
-    ],
-    "integer_solve_seconds": 0.007015899755060673,
-    "status": "optimal",
-    "boards_used": 3,
-    "integer_lower_bound": 2,
-    "integer_optimal": false,
-    "message": "Feasible restricted-master plan; global integer optimality unresolved",
-    "solve_seconds": 0.020003399811685085,
-    "truss_count": 1
-  },
+  "runs": [],
+  "best_solution": null,
   "source": {
-    "material_id": "WOOD_HANDBOOK_SLASH_PINE",
-    "material_name": "Slash pine clear wood at approximately 12% moisture content",
+    "material_id": "NDS2018_SOUTHERN_PINE",
+    "material_name": "Southern Pine, No. 2, nominal 2 in and wider",
     "inventory_species": "Slash pine"
   }
 }
