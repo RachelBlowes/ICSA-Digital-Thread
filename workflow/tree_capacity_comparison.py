@@ -42,7 +42,7 @@ from workflow.tree_taper import comparison_tree_geometries
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_comparison")
-DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity.png")
+DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity.svg")
 INK = "#253c40"
 MUTED = "#65777a"
 COLORS = ("#247d83", "#ba6b34", "#6e9f6b", "#7f6aa2", "#5e9fb4", "#c47b9b")

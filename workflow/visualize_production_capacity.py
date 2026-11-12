@@ -999,7 +999,7 @@ def render(
 ) -> None:
     """Write the topology summary and the selected-topology inventory sheet."""
     selected_topology_output = selected_topology_output or output.with_name(
-        "production_capacity_selected_topology.png"
+        "production_capacity_selected_topology.svg"
     )
     render_summary(
         inventory, reports, models, output, validation_reports, analysis_results
@@ -1015,8 +1015,8 @@ def main() -> None:
     parser.add_argument("--production-dir", type=Path, default=Path("outputs/models/current/production_capacity"))
     parser.add_argument("--model-dir", type=Path, default=Path("outputs/models/current"))
     parser.add_argument("--selected-stock-validation-dir", type=Path, default=Path("outputs/models/current/selected_stock_validation"))
-    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.png"), help="All-topology summary PNG")
-    parser.add_argument("--selected-topology-output", type=Path, default=Path("outputs/visualizations/production_capacity_selected_topology.png"), help="Highest-capacity topology inventory/slicing PNG")
+    parser.add_argument("--output", type=Path, default=Path("outputs/visualizations/production_capacity_summary.svg"), help="All-topology summary SVG")
+    parser.add_argument("--selected-topology-output", type=Path, default=Path("outputs/visualizations/production_capacity_selected_topology.svg"), help="Highest-capacity topology inventory/slicing SVG")
     args = parser.parse_args()
 
     inventory = load_json(args.inventory)

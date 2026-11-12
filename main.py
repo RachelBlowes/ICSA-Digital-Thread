@@ -42,9 +42,9 @@ BOTTOM_CHORD_LOAD_KN_PER_M = 0
 OUTPUT_DIR = Path("outputs/models/current")
 VISUALIZATION_PATH = Path("outputs/visualizations/topology_comparison.svg")
 DEMAND_VISUALIZATION_PATH = Path("outputs/visualizations/topology_demand.svg")
-PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity_summary.png")
+PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity_summary.svg")
 PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
-    "outputs/visualizations/production_capacity_selected_topology.png"
+    "outputs/visualizations/production_capacity_selected_topology.svg"
 )
 TREE_SPECIES = "Red maple"
 MATERIAL_SOURCE = "nds"
@@ -468,7 +468,7 @@ def inventory_paths(species_name: str) -> tuple[Path, Path]:
     """Return stable, readable default paths for one sampled-tree inventory."""
     stem = species_name.lower().replace(" ", "_").replace("-", "_")
     inventory_path = INVENTORY_DIRECTORY / f"{stem}_sampled_inventory.json"
-    visualization_path = INVENTORY_DIRECTORY / f"{stem}_sampled_inventory.png"
+    visualization_path = INVENTORY_DIRECTORY / f"{stem}_sampled_inventory.svg"
     return inventory_path, visualization_path
 
 
@@ -624,13 +624,13 @@ def main() -> None:
         "--production-visualization-output",
         type=Path,
         default=PRODUCTION_VISUALIZATION_PATH,
-        help="PNG summary comparing topology capacity, schedules, timing, and validation",
+        help="SVG summary comparing topology capacity, schedules, timing, and validation",
     )
     parser.add_argument(
         "--production-selected-topology-visualization-output",
         type=Path,
         default=PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH,
-        help="PNG inventory and log-slicing sheet for the highest-capacity topology",
+        help="SVG inventory and log-slicing sheet for the highest-capacity topology",
     )
     parser.add_argument(
         "--maximum-trusses",
@@ -687,7 +687,7 @@ def main() -> None:
         "--inventory-visualization-output",
         type=Path,
         default=None,
-        help="Slab-inventory PNG output (default derives from --tree-species)",
+        help="Slab-inventory SVG output (default derives from --tree-species)",
     )
     parser.add_argument(
         "--log-length",

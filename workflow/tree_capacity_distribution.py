@@ -43,7 +43,7 @@ from workflow.tree_taper import sample_tree_geometry
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_capacity_distribution")
-DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity_violin.png")
+DEFAULT_PLOT = Path("outputs/visualizations/tree_topology_capacity_violin.svg")
 COLORS = ("#247d83", "#ba6b34", "#6e9f6b", "#7f6aa2", "#5e9fb4", "#c47b9b")
 INK = "#253c40"
 MUTED = "#65777a"

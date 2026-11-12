@@ -24,7 +24,7 @@ import numpy as np
 from .nds_materials import material_for_species, included_species
 
 
-DEFAULT_OUTPUT = Path("outputs/visualizations/nds_group_mechanical_properties.png")
+DEFAULT_OUTPUT = Path("outputs/visualizations/nds_group_mechanical_properties.svg")
 
 # Paul Tol's muted qualitative palette; one restrained colour per group panel.
 COLORS = (

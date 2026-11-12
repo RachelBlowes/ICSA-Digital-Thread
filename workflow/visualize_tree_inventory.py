@@ -207,7 +207,7 @@ def render(inventory: dict[str, Any], output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Visualize a tree slab inventory.")
     parser.add_argument("--input", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.json"))
-    parser.add_argument("--output", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.png"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/inventory/current/white_pine_sampled_inventory.svg"))
     args = parser.parse_args()
     render(json.loads(args.input.read_text(encoding="utf-8")), args.output)
     print(f"Wrote {args.output.resolve()}")

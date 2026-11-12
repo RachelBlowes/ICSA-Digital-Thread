@@ -54,7 +54,7 @@ It evaluates the taper-model species marked `Y` in
 `CSV/Tree Species Groupings.csv`, using their corresponding NDS material
 records, writes per-species workflow outputs to
 `outputs/tree_capacity_comparison/`, and saves the grouped bar plot to
-`outputs/visualizations/tree_topology_capacity.png`. A topology whose
+`outputs/visualizations/tree_topology_capacity.svg`. A topology whose
 selected-section equivalence audit fails is plotted as zero. Use `--species`
 and `--topologies` for a smaller trial run, and `--reuse-existing` to rebuild
 the aggregate chart without recomputing completed species.
@@ -66,7 +66,7 @@ python -m workflow.tree_capacity_distribution --samples 25
 ```
 
 This creates independent taper-tree realizations per species and saves
-`outputs/visualizations/tree_topology_capacity_violin.png`. Initial
+`outputs/visualizations/tree_topology_capacity_violin.svg`. Initial
 displacement-controlled section sizing is reused once per NDS-included species; inventory,
 cutting capacity, and selected-section equivalence audit are still rerun for
 every sample. The audit verifies that each selected lumber board meets or exceeds the

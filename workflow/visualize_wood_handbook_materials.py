@@ -24,7 +24,7 @@ from .species_materials import material_for_species
 from .tree_taper import SPECIES
 
 
-DEFAULT_OUTPUT = Path("outputs/visualizations/wood_handbook_species_mechanical_properties.png")
+DEFAULT_OUTPUT = Path("outputs/visualizations/wood_handbook_species_mechanical_properties.svg")
 
 # Paul Tol's muted qualitative palette.
 COLORS = (

@@ -45,7 +45,7 @@ from workflow.tree_taper import comparison_tree_geometries
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_span_capacity")
-DEFAULT_PLOT = Path("outputs/visualizations/tree_span_capacity.png")
+DEFAULT_PLOT = Path("outputs/visualizations/tree_span_capacity.svg")
 DEFAULT_SPANS_M = (4.0, 5.0, 6.0, 7.0, 8.0)
 
 # Paul Tol muted palette.
