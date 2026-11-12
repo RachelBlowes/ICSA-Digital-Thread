@@ -35,8 +35,8 @@ from workflow.visualize_trees import render as render_trees
 # Project settings: edit these values, then run `python main.py`.
 # Command-line options remain available when you want a one-off variation.
 # ---------------------------------------------------------------------------
-SPAN_M = 4.0
-RISE_SPAN_RATIO = 0.25
+SPAN_M = 8.0
+RISE_SPAN_RATIO = 3/12
 TOP_CHORD_LOAD_KN_PER_M = 1.5
 BOTTOM_CHORD_LOAD_KN_PER_M = 0
 OUTPUT_DIR = Path("outputs/models/current")

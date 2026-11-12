@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from math import hypot
+from math import ceil, hypot
 from pathlib import Path
 from typing import Any
 
@@ -550,45 +550,122 @@ def draw_log_schematic(axis: Any, inventory: dict[str, Any]) -> None:
     axis.text((x - cut_gap) / 2, maximum_radius + .38, f"{species}  |  {total:.2f} m usable stem  |  swept from stored taper stations", ha="center", color=MUTED, fontsize=7.4)
 
 
+def _slab_grid_dimensions(inventory: dict[str, Any]) -> tuple[float, float, float, list[str]]:
+    """Return the common physical grid used by the inventory and cut-plan views."""
+    slabs = inventory["boards"]
+    maximum_length = max(float(slab["length_m"]) for slab in slabs)
+    maximum_depth = max(float(slab["width_m"]) for slab in slabs)
+    gap = max(.12, maximum_length * .035)
+    log_ids = [str(log["id"]) for log in inventory["logs"]]
+    return maximum_length, maximum_depth, gap, log_ids
+
+
+def _slab_grid_position(
+    column: int,
+    row: int,
+    rows: int,
+    *,
+    maximum_length: float,
+    maximum_depth: float,
+    gap: float,
+) -> tuple[float, float]:
+    """Position a physical slab in its source-log column without rescaling it."""
+    x0 = column * (maximum_length + gap)
+    y0 = (rows - row - 1) * (maximum_depth + 2 * gap)
+    return x0, y0
+
+
+def _set_shared_slab_grid_view(
+    axis: Any,
+    *,
+    maximum_length: float,
+    maximum_depth: float,
+    gap: float,
+    log_ids: list[str],
+    lower_y: float,
+    upper_y: float,
+) -> None:
+    """Use equal physical units and a common horizontal extent for slab views."""
+    axis.set_xlim(-gap, len(log_ids) * (maximum_length + gap) - gap)
+    axis.set_ylim(lower_y, upper_y)
+    axis.set_aspect("equal", adjustable="box")
+    axis.axis("off")
+
+
+def _shared_slab_grid_y_limits(
+    inventory: dict[str, Any], report: dict[str, Any],
+    *, maximum_depth: float, gap: float, log_ids: list[str],
+) -> tuple[float, float]:
+    """Return identical vertical extents for the two physical slab panels."""
+    by_id = {slab["id"]: slab for slab in inventory["boards"]}
+    patterns = report.get("best_solution", {}).get("selected_patterns", [])
+    used_ids = {pattern["board_id"] for pattern in patterns}
+    inventory_rows = max(
+        sum(slab["source_log_id"] == log_id for slab in by_id.values())
+        for log_id in log_ids
+    )
+    pattern_rows = max(
+        sum(by_id[pattern["board_id"]]["source_log_id"] == log_id for pattern in patterns)
+        for log_id in log_ids
+    )
+    pitch = maximum_depth + 2 * gap
+    # The selected plan deliberately plots only opened/used slabs.  Unused
+    # stock is reported as a count rather than stacked underneath, so both
+    # panels retain a readable common scale.
+    return -1.8 * gap, max(inventory_rows, pattern_rows, 1) * pitch + gap
+
+
 def draw_inventory_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
-    """Show labelled physical slabs; selected IDs match the cutting-plan grid."""
-    boards_by_log: dict[str, list[dict[str, Any]]] = {}
-    for board in inventory["boards"]:
-        boards_by_log.setdefault(board["source_log_id"], []).append(board)
+    """Show physical slabs at the same scale used by the cutting-plan grid."""
     selected_ids = {
         pattern["board_id"]
         for pattern in report.get("best_solution", {}).get("selected_patterns", [])
     }
-    columns = list(boards_by_log)
-    maximum = max(len(items) for items in boards_by_log.values())
-    max_length = max(float(board["length_m"]) for board in inventory["boards"])
-    for column, log_id in enumerate(columns):
-        boards = sorted(boards_by_log[log_id], key=lambda item: -float(item["width_m"]))
-        axis.text(column + .43, maximum + .75, log_id.replace("sampled_", ""), ha="center", fontsize=7.5, color=INK)
-        for row, board in enumerate(boards):
-            width = .76 * float(board["length_m"]) / max_length
-            height = max(.12, .7 * float(board["width_m"]) / max(float(item["width_m"]) for item in boards))
-            selected = board["id"] in selected_ids
-            x0, y0 = column + .05, maximum - row
+    maximum_length, maximum_depth, gap, log_ids = _slab_grid_dimensions(inventory)
+    slabs_by_log = {
+        log_id: sorted(
+            (slab for slab in inventory["boards"] if slab["source_log_id"] == log_id),
+            key=lambda slab: (-float(slab["width_m"]), slab["id"]),
+        )
+        for log_id in log_ids
+    }
+    rows = max(1, max(len(slabs) for slabs in slabs_by_log.values()))
+    lower_y, upper_y = _shared_slab_grid_y_limits(
+        inventory, report, maximum_depth=maximum_depth, gap=gap, log_ids=log_ids,
+    )
+    for column, log_id in enumerate(log_ids):
+        for row, slab in enumerate(slabs_by_log[log_id]):
+            x0, y0 = _slab_grid_position(
+                column, row, rows, maximum_length=maximum_length,
+                maximum_depth=maximum_depth, gap=gap,
+            )
+            selected = slab["id"] in selected_ids
             axis.add_patch(Rectangle(
-                (x0, y0), width, height,
+                (x0, y0), float(slab["length_m"]), float(slab["width_m"]),
                 facecolor="#E6F2EC" if selected else CREAM,
                 edgecolor=TEAL if selected else "#999933",
                 linewidth=1.0 if selected else .55,
             ))
             axis.text(
-                x0 + width / 2, y0 + height / 2,
-                board_label(board["id"]),
-                ha="center", va="center", fontsize=5.5,
+                x0 + float(slab["length_m"]) / 2,
+                y0 + float(slab["width_m"]) / 2,
+                board_label(slab["id"]), ha="center", va="center", fontsize=5.5,
                 color=INK if selected else MUTED,
                 fontweight="bold" if selected else "normal",
             )
-    axis.set_xlim(0, len(columns))
-    axis.set_ylim(-.3, maximum + 1.2)
-    axis.axis("off")
-    area = sum(float(board["length_m"]) * float(board["width_m"]) for board in inventory["boards"])
+        axis.text(
+            column * (maximum_length + gap) + maximum_length / 2,
+            rows * (maximum_depth + 2 * gap) - gap * .2,
+            log_id.replace("sampled_", "").replace("_", " ").title(),
+            ha="center", va="bottom", color=INK, fontsize=7.2, fontweight="bold",
+        )
+    _set_shared_slab_grid_view(
+        axis, maximum_length=maximum_length, maximum_depth=maximum_depth,
+        gap=gap, log_ids=log_ids, lower_y=lower_y, upper_y=upper_y,
+    )
+    area = sum(float(slab["length_m"]) * float(slab["width_m"]) for slab in inventory["boards"])
     axis.set_title(f"Milled slab inventory  |  {len(inventory['boards'])} slabs  |  {area:.2f} m2", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
-    axis.text(0, -.10, "Teal outline = slab used in the selected guillotine plan; Log #_Slab # matches the cutting-plan label.", transform=axis.transAxes, color=MUTED, fontsize=6.8)
+    axis.text(0, -.13, "True slab proportions. The enlarged cutting plan retains the same length-to-depth aspect ratio. Teal outline = slab used in the selected plan.", transform=axis.transAxes, color=MUTED, fontsize=6.4)
 
 
 def draw_capacity_comparison(axis: Any, reports: dict[str, dict[str, Any]], validations: dict[str, dict[str, Any]]) -> None:
@@ -670,42 +747,71 @@ def draw_solver_summary(axis: Any, report: dict[str, Any], validation: dict[str,
     axis.text(.5, .06, f"{slab_count} physical slabs  |  area bound {summary.get('area_upper_bound_trusses', 0)} trusses  |  {audit}", ha="center", color=MUTED, fontsize=8)
 
 
-def draw_cutting_layout_grid(axis: Any, inventory: dict[str, Any], report: dict[str, Any]) -> None:
-    """Draw the selected slab cutting layouts in a compact reference-sheet grid."""
+def draw_cutting_layout_grid(
+    axis: Any,
+    inventory: dict[str, Any],
+    report: dict[str, Any],
+    *,
+    display_scale: float = 2.0,
+) -> None:
+    """Draw an enlarged, full-width cutting-plan sheet with true slab proportions."""
     by_id = {board["id"]: board for board in inventory["boards"]}
     patterns = report.get("best_solution", {}).get("selected_patterns", [])
-    used = {pattern["board_id"] for pattern in patterns}
+    pattern_by_board = {pattern["board_id"]: pattern for pattern in patterns}
     blanks = report.get("blank_types", [])
     colors = {blank["type_id"]: TYPE_COLORS[index % len(TYPE_COLORS)] for index, blank in enumerate(blanks)}
-    columns = 5
-    cell_width, cell_height = 1.0, .25
-    gap_x, gap_y = .18, .16
-    rows = max(1, (len(patterns) + columns - 1) // columns)
-    max_length = max(float(board["length_m"]) for board in by_id.values())
-    max_depth = max(float(board["width_m"]) for board in by_id.values())
-    for index, pattern in enumerate(patterns):
+    maximum_length, maximum_depth, base_gap, _ = _slab_grid_dimensions(inventory)
+    gap = base_gap * display_scale
+
+    # Opened slabs lead the sheet; intact slabs follow.  Unlike the inventory,
+    # this is a compact plan layout rather than one column per source log.
+    ordered_ids = [pattern["board_id"] for pattern in patterns]
+    ordered_ids.extend(
+        slab["id"] for slab in sorted(
+            (slab for slab in by_id.values() if slab["id"] not in pattern_by_board),
+            key=lambda slab: (slab["source_log_id"], -float(slab["width_m"]), slab["id"]),
+        )
+    )
+    # Prefer fewer columns so each enlarged slab remains legible.  The upper
+    # cap still lets inventories from larger trees flow onto additional columns.
+    columns = max(3, min(5, ceil(len(ordered_ids) / 7)))
+    rows = max(1, ceil(len(ordered_ids) / columns))
+    pitch_x = display_scale * maximum_length + gap
+    pitch_y = display_scale * maximum_depth + 2 * gap
+
+    for index, board_id in enumerate(ordered_ids):
         column, row = index % columns, index // columns
-        x0 = column * (cell_width + gap_x)
-        y0 = (rows - row - 1) * (cell_height + gap_y)
-        board = by_id[pattern["board_id"]]
-        width = cell_width * float(board["length_m"]) / max_length
-        height = cell_height * max(.16, float(board["width_m"]) / max_depth)
-        axis.add_patch(Rectangle((x0, y0), width, height, facecolor="white", edgecolor=INK, linewidth=.6))
-        for piece in pattern.get("layout", []):
-            axis.add_patch(Rectangle((x0 + cell_width * float(piece["x_m"]) / max_length, y0 + cell_height * float(piece["y_m"]) / max_depth), cell_width * float(piece["length_m"]) / max_length, cell_height * float(piece["depth_m"]) / max_depth, facecolor=colors.get(piece["type_id"], PALE), edgecolor="white", linewidth=.22))
-        axis.text(x0, y0 + height + .035, board_label(board["id"]), fontsize=5.7, color=MUTED)
-    intact = [board for board_id, board in by_id.items() if board_id not in used]
-    intact_y = -.43
-    for index, board in enumerate(intact):
-        x0 = (index % columns) * (cell_width + gap_x)
-        y0 = intact_y - (index // columns) * (cell_height + .08)
-        width = cell_width * float(board["length_m"]) / max_length
-        height = cell_height * max(.16, float(board["width_m"]) / max_depth)
-        axis.add_patch(Rectangle((x0, y0), width, height, facecolor="white", edgecolor=MUTED, linewidth=.55))
-    axis.text(0, intact_y + .18, f"Remaining intact slabs: {len(intact)}", color=MUTED, fontsize=7.5)
-    axis.set_xlim(-.05, columns * (cell_width + gap_x) - gap_x + .1)
-    axis.set_ylim(intact_y - max(0, (len(intact) - 1) // columns) * (cell_height + .08) - .08, rows * (cell_height + gap_y) + .2)
+        x0 = column * pitch_x
+        y0 = (rows - row - 1) * pitch_y
+        board = by_id[board_id]
+        pattern = pattern_by_board.get(board_id)
+        opened = pattern is not None
+        axis.add_patch(Rectangle(
+            (x0, y0), display_scale * float(board["length_m"]),
+            display_scale * float(board["width_m"]), facecolor="white",
+            edgecolor=INK if opened else MUTED, linewidth=.8 if opened else .65,
+        ))
+        if pattern:
+            for piece in pattern.get("layout", []):
+                axis.add_patch(Rectangle(
+                    (x0 + display_scale * float(piece["x_m"]),
+                     y0 + display_scale * float(piece["y_m"])),
+                    display_scale * float(piece["length_m"]),
+                    display_scale * float(piece["depth_m"]),
+                    facecolor=colors.get(piece["type_id"], PALE),
+                    edgecolor="white", linewidth=.28,
+                ))
+        axis.text(
+            x0, y0 + display_scale * float(board["width_m"]) + gap * .22,
+            board_label(board_id), fontsize=6.4, color=MUTED,
+        )
+
+    intact_count = len(by_id) - len(pattern_by_board)
+    axis.set_xlim(-gap, columns * pitch_x - gap)
+    axis.set_ylim(-1.7 * gap, rows * pitch_y + gap)
+    axis.set_aspect("equal", adjustable="box")
     axis.axis("off")
+    axis.text(0, -gap * .65, f"{display_scale:g}× display scale  |  remaining intact slabs: {intact_count}  |  grey outline = intact / no boards assigned", color=MUTED, fontsize=7.7, va="top")
     axis.set_title("Selected guillotine slab cutting plan", loc="left", color=INK, fontsize=12, fontweight="bold", pad=8)
 
 
@@ -851,26 +957,30 @@ def render_selected_topology(
 
     topology = primary["topology"]
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure = plt.figure(figsize=(17, 23), facecolor="white")
-    grid = figure.add_gridspec(30, 12, left=.055, right=.96, bottom=.035, top=.90, hspace=1.15, wspace=.95)
+    figure = plt.figure(figsize=(22, 30), facecolor="white")
+    grid = figure.add_gridspec(46, 12, left=.045, right=.97, bottom=.03, top=.90, hspace=.92, wspace=.52)
     figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / selected {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
     figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
     figure.text(.5, .920, "Colours: required lumber-board types  |  shaded rectangles: milled slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
 
-    truss_axis = figure.add_subplot(grid[0:5, 0:4])
-    schedule_axis = figure.add_subplot(grid[0:5, 4:8])
-    stem_axis = figure.add_subplot(grid[0:5, 8:12])
-    slicing_axis = figure.add_subplot(grid[5:10, 0:12])
-    inventory_axis = figure.add_subplot(grid[10:16, 0:12])
-    cutting_plan_axis = figure.add_subplot(grid[16:25, 0:12])
-    summary_axis = figure.add_subplot(grid[26:29, 0:12])
+    # Row 1: truss and its required lumber-board schedule.
+    truss_axis = figure.add_subplot(grid[0:7, 0:5])
+    schedule_axis = figure.add_subplot(grid[0:7, 5:12])
+    # Row 2: a compact stem view over its log slices, beside the inventory.
+    # The stem uses half of its former vertical allocation.
+    stem_axis = figure.add_subplot(grid[8:13, 0:3])
+    slicing_axis = figure.add_subplot(grid[13:21, 0:3])
+    inventory_axis = figure.add_subplot(grid[8:21, 3:12])
+    # Row 3: full-width enlarged cutting plan.
+    cutting_plan_axis = figure.add_subplot(grid[22:41, 0:12])
+    summary_axis = figure.add_subplot(grid[43:46, 0:12])
 
     draw_primary_truss(truss_axis, models[topology], primary)
     draw_blank_schedule(schedule_axis, primary)
     draw_log_schematic(stem_axis, inventory)
     draw_log_cross_sections(slicing_axis, inventory)
     draw_inventory_grid(inventory_axis, inventory, primary)
-    draw_cutting_layout_grid(cutting_plan_axis, inventory, primary)
+    draw_cutting_layout_grid(cutting_plan_axis, inventory, primary, display_scale=3.0)
     draw_solver_summary(summary_axis, primary, validation_reports.get(topology))
 
     output.parent.mkdir(parents=True, exist_ok=True)
