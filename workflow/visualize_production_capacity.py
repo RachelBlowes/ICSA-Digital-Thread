@@ -774,7 +774,7 @@ def draw_cutting_layout_grid(
     )
     # Prefer fewer columns so each enlarged slab remains legible.  The upper
     # cap still lets inventories from larger trees flow onto additional columns.
-    columns = max(3, min(5, ceil(len(ordered_ids) / 7)))
+    columns = max(2, min(5, ceil(len(ordered_ids) / 10)))
     rows = max(1, ceil(len(ordered_ids) / columns))
     pitch_x = display_scale * maximum_length + gap
     pitch_y = display_scale * maximum_depth + 2 * gap
@@ -957,8 +957,8 @@ def render_selected_topology(
 
     topology = primary["topology"]
     dimensions = inventory["tree"]["sampled_dimensions"]
-    figure = plt.figure(figsize=(22, 30), facecolor="white")
-    grid = figure.add_gridspec(46, 12, left=.045, right=.97, bottom=.03, top=.90, hspace=.92, wspace=.52)
+    figure = plt.figure(figsize=(22, 36), facecolor="white")
+    grid = figure.add_gridspec(56, 12, left=.045, right=.97, bottom=.025, top=.90, hspace=.92, wspace=.52)
     figure.text(.5, .958, f"{inventory['source']['tree_species']} sampled tree / selected {topology.replace('_', ' ').title()} production sheet", ha="center", fontsize=18, color=INK, fontweight="bold")
     figure.text(.5, .938, f"DBH {dimensions['dbh_cm']:.1f} cm  |  height {dimensions['total_height_m']:.2f} m  |  crown base {dimensions['crown_base_m']:.2f} m  |  guillotine cutting / delayed column generation", ha="center", fontsize=9.5, color=MUTED)
     figure.text(.5, .920, "Colours: required lumber-board types  |  shaded rectangles: milled slabs  |  all dimensions are metric", ha="center", fontsize=8.5, color=MUTED)
@@ -972,15 +972,15 @@ def render_selected_topology(
     slicing_axis = figure.add_subplot(grid[13:21, 0:3])
     inventory_axis = figure.add_subplot(grid[8:21, 3:12])
     # Row 3: full-width enlarged cutting plan.
-    cutting_plan_axis = figure.add_subplot(grid[22:41, 0:12])
-    summary_axis = figure.add_subplot(grid[43:46, 0:12])
+    cutting_plan_axis = figure.add_subplot(grid[22:52, 0:12])
+    summary_axis = figure.add_subplot(grid[54:56, 0:12])
 
     draw_primary_truss(truss_axis, models[topology], primary)
     draw_blank_schedule(schedule_axis, primary)
     draw_log_schematic(stem_axis, inventory)
     draw_log_cross_sections(slicing_axis, inventory)
     draw_inventory_grid(inventory_axis, inventory, primary)
-    draw_cutting_layout_grid(cutting_plan_axis, inventory, primary, display_scale=3.0)
+    draw_cutting_layout_grid(cutting_plan_axis, inventory, primary, display_scale=15.0)
     draw_solver_summary(summary_axis, primary, validation_reports.get(topology))
 
     output.parent.mkdir(parents=True, exist_ok=True)
