@@ -46,7 +46,7 @@ PRODUCTION_VISUALIZATION_PATH = Path("outputs/visualizations/production_capacity
 PRODUCTION_SELECTED_TOPOLOGY_VISUALIZATION_PATH = Path(
     "outputs/visualizations/production_capacity_selected_topology.svg"
 )
-TREE_SPECIES = "Loblolly pine"
+TREE_SPECIES = "Red maple"
 MATERIAL_SOURCE = "nds"
 TREE_SEED = 78
 TREE_STATIONS = 101

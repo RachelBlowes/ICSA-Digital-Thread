@@ -39,7 +39,7 @@ from main import (
     write_selected_stock_validation_reports,
 )
 from workflow.nds_materials import included_species, material_for_species
-from workflow.topologies import DEFAULT_TOPOLOGIES, TOPOLOGY_FACTORIES
+from workflow.topologies import DEFAULT_TOPOLOGIES, TOPOLOGY_FACTORIES, make_topology
 from workflow.tree_inventory import make_tree_board_inventory
 from workflow.tree_taper import extreme_tree_geometries
 
@@ -47,6 +47,7 @@ from workflow.tree_taper import extreme_tree_geometries
 DEFAULT_SPECIES = ("Loblolly pine", "Red maple", "White pine")
 DEFAULT_OUTPUT_DIR = Path("outputs/tree_dimension_capacity_comparison")
 DEFAULT_PLOT = Path("outputs/visualizations/tree_dimension_topology_capacity.svg")
+FIGURE_EXCLUDED_SPECIES = {"Hemlock"}
 
 # Paul Tol muted palette; the same species hue is retained for both envelopes.
 SPECIES_COLORS = ("#332288", "#44AA99", "#CC6677")
@@ -55,7 +56,7 @@ MUTED = "#000000"
 
 # Increment whenever the generated topology contract changes.  This keeps a
 # prior Karamba sizing/capacity result from being reused after a topology edit.
-STUDY_CACHE_VERSION = 2
+STUDY_CACHE_VERSION = 3
 
 
 def _slug(value: str) -> str:
@@ -66,12 +67,13 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def _study_manifest(*, species_names: list[str], topologies: list[str], stations: int) -> dict[str, Any]:
+def _study_manifest(*, species_names: list[str], topologies: list[str], stations: int, envelopes: tuple[str, ...]) -> dict[str, Any]:
     """Describe inputs that must match before a study cache can be reused."""
     return {
         "cache_version": STUDY_CACHE_VERSION,
         "species": species_names,
         "topologies": topologies,
+        "envelopes": list(envelopes),
         "span_m": SPAN_M,
         "rise_span_ratio": RISE_SPAN_RATIO,
         "top_chord_load_kN_per_m": TOP_CHORD_LOAD_KN_PER_M,
@@ -119,7 +121,7 @@ def _records_for_case(
 
 
 def render(
-    records: list[dict[str, Any]], output: Path, *, species_names: list[str], topologies: list[str]
+    records: list[dict[str, Any]], output: Path, *, species_names: list[str], topologies: list[str], envelopes: tuple[str, ...]
 ) -> None:
     """Render topology categories on x with species/envelope capacity bars."""
     lookup = {
@@ -129,7 +131,7 @@ def render(
     cases = [
         (species, envelope)
         for species in species_names
-        for envelope in ("minimum", "maximum")
+        for envelope in envelopes
     ]
     positions = np.arange(len(topologies), dtype=float)
     bar_width = 0.78 / len(cases)
@@ -167,7 +169,7 @@ def render(
     for spine in axis.spines.values():
         spine.set_visible(False)
     species_handles = [
-        Patch(facecolor=SPECIES_COLORS[index], label=species)
+        Patch(facecolor=SPECIES_COLORS[index % len(SPECIES_COLORS)], label=species)
         for index, species in enumerate(species_names)
     ]
     envelope_handles = [
@@ -179,10 +181,11 @@ def render(
         loc="upper left", fontsize=8, title_fontsize=8,
     )
     axis.add_artist(species_legend)
-    axis.legend(
-        handles=envelope_handles, title="taper envelope", frameon=False,
-        loc="upper right", fontsize=8, title_fontsize=8,
-    )
+    if len(envelopes) > 1:
+        axis.legend(
+            handles=envelope_handles, title="taper envelope", frameon=False,
+            loc="upper right", fontsize=8, title_fontsize=8,
+        )
     figure.suptitle(
         "TRUSS PRODUCTION CAPACITY AT MINIMUM AND MAXIMUM TREE DIMENSIONS",
         x=.5, y=.975, color=INK, fontsize=16, fontweight="bold",
@@ -204,12 +207,104 @@ def render(
     plt.close(figure)
 
 
+def render_maximum_morphology_capacity(
+    records: list[dict[str, Any]], output: Path, *, species_names: list[str],
+    topologies: list[str], trees: dict[str, dict[str, dict[str, object]]],
+) -> None:
+    """Plot maximum-envelope capacity with a colour-matched morphology key."""
+    maximum_records = [row for row in records if row["tree_envelope"] == "maximum"]
+    lookup = {(row["species"], row["topology"]): row for row in maximum_records}
+    required_keys = {(species, topology) for species in species_names for topology in topologies}
+    if not required_keys.issubset(lookup):
+        raise ValueError("Maximum-tree capacity records are incomplete.")
+
+    colors = {
+        species: plt.get_cmap("tab20")(index % 20)
+        for index, species in enumerate(species_names)
+    }
+    figure = plt.figure(figsize=(17, 9.3), facecolor="white")
+    grid = figure.add_gridspec(1, 2, width_ratios=(3.35, 1.15), left=.055, right=.975,
+                               bottom=.145, top=.86, wspace=.10)
+    axis = figure.add_subplot(grid[0, 0])
+    positions = np.arange(len(topologies), dtype=float)
+    bar_width = .86 / len(species_names)
+    for index, species in enumerate(species_names):
+        offset = (index - (len(species_names) - 1) / 2) * bar_width
+        values = [lookup[(species, topology)]["structurally_validated_truss_count"] for topology in topologies]
+        axis.bar(positions + offset, values, width=bar_width * .96, color=colors[species], linewidth=0)
+    axis.set_xticks(positions, [name.replace("_", " ").title() for name in topologies])
+    axis.set_ylabel("complete trusses from one maximum-dimension tree", color=INK, fontsize=10)
+    axis.set_ylim(bottom=0)
+    axis.yaxis.set_major_locator(MaxNLocator(integer=True))
+    axis.grid(axis="y", color="#D9E7EC", linewidth=.7)
+    axis.set_axisbelow(True)
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+    axis.tick_params(axis="x", labelsize=9)
+    axis.tick_params(axis="y", labelsize=8)
+
+    # A compact black line drawing below each category makes the topology
+    # labels readable without requiring a separate topology key.
+    main_bounds = axis.get_position()
+    icon_width = main_bounds.width / len(topologies) * .70
+    for index, topology in enumerate(topologies):
+        icon_axis = figure.add_axes((
+            main_bounds.x0 + main_bounds.width * (index + .5) / len(topologies) - icon_width / 2,
+            .028, icon_width, .055,
+        ))
+        model = make_topology(
+            topology, span_m=SPAN_M, rise_m=SPAN_M * RISE_SPAN_RATIO,
+            uniform_load_kN_per_m=TOP_CHORD_LOAD_KN_PER_M,
+            bottom_chord_load_kN_per_m=BOTTOM_CHORD_LOAD_KN_PER_M,
+        )
+        nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
+        for member in model["members"]:
+            start, end = nodes[member["start_node"]], nodes[member["end_node"]]
+            icon_axis.plot((start[0], end[0]), (start[2], end[2]), color=INK, linewidth=.8)
+        icon_axis.set_xlim(0, SPAN_M)
+        icon_axis.set_ylim(-.03 * SPAN_M, SPAN_M * RISE_SPAN_RATIO * 1.08)
+        icon_axis.set_aspect("equal")
+        icon_axis.axis("off")
+
+    morphology_grid = grid[0, 1].subgridspec(6, 3, hspace=.58, wspace=.40)
+    for index, species in enumerate(species_names):
+        morphology_axis = figure.add_subplot(morphology_grid[index // 3, index % 3])
+        tree = trees[species]["maximum"]
+        stations = tree["stem_stations"]
+        heights = np.asarray([float(station["height_m"]) for station in stations])
+        radii = np.asarray([float(station["radius_m"]) for station in stations])
+        morphology_axis.fill_betweenx(heights, -radii, radii, color=colors[species], alpha=.72, linewidth=0)
+        crown_base = float(tree["sampled_dimensions"]["crown_base_m"])
+        morphology_axis.axhline(crown_base, color=INK, linewidth=.45, alpha=.65)
+        morphology_axis.set_xlim(-max(radii) * 1.22, max(radii) * 1.22)
+        morphology_axis.set_ylim(0, max(heights) * 1.07)
+        morphology_axis.set_aspect("equal")
+        morphology_axis.axis("off")
+        dimensions = tree["sampled_dimensions"]
+        morphology_axis.set_title(
+            f"{species}\nH {float(dimensions['total_height_m']):.1f} m | DBH {float(dimensions['dbh_cm']):.0f} cm",
+            fontsize=5.7, color=INK, pad=1.5,
+        )
+
+    figure.suptitle("MAXIMUM TREE DIMENSIONS: TOPOLOGY PRODUCTION CAPACITY", x=.42, y=.965,
+                     color=INK, fontsize=15, fontweight="bold")
+    figure.text(.42, .925,
+                "Each coloured bar represents one CSV-included species using its maximum published DBH, total height, and crown-base dimensions.\n"
+                "The matching right-hand tree is the deterministic maximum-dimension taper envelope; black line = crown base.",
+                ha="center", va="top", color=MUTED, fontsize=8.2)
+    figure.text(.855, .920, "Maximum tree morphologies\n(bar colour by species)", ha="center", va="top",
+                color=INK, fontsize=8.2, fontweight="bold")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=200, facecolor="white")
+    plt.close(figure)
+
+
 def run_study(
     *,
     species_names: list[str], topologies: list[str], output_dir: Path,
     plot_output: Path, stations: int, maximum_trusses: int | None,
     production_time_limit_s: float | None, reuse_existing: bool,
-    verify_selected_stock: bool = False,
+    verify_selected_stock: bool = False, envelopes: tuple[str, ...] = ("minimum", "maximum"),
 ) -> list[dict[str, Any]]:
     """Run the two deterministic envelope cases for every requested species."""
     unsupported = sorted(set(species_names).difference(included_species()))
@@ -219,7 +314,7 @@ def run_study(
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "study_manifest.json"
     manifest = _study_manifest(
-        species_names=species_names, topologies=topologies, stations=stations,
+        species_names=species_names, topologies=topologies, stations=stations, envelopes=envelopes,
     )
     cache_is_current = reuse_existing and _read_json(manifest_path) == manifest
     if reuse_existing and not cache_is_current:
@@ -256,7 +351,7 @@ def run_study(
             results = analyze_models(models)
             write_analysis_results(results, model_dir)
 
-        for envelope in ("minimum", "maximum"):
+        for envelope in envelopes:
             case_dir = species_dir / envelope
             record_path = case_dir / "capacity_records.json"
             if cache_is_current and record_path.is_file():
@@ -303,7 +398,7 @@ def run_study(
         writer.writeheader()
         writer.writerows(records)
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    render(records, plot_output, species_names=species_names, topologies=topologies)
+    render(records, plot_output, species_names=species_names, topologies=topologies, envelopes=envelopes)
     print(f"Wrote comparison data: {(output_dir / 'capacity_comparison.csv').resolve()}")
     print(f"Wrote comparison plot: {plot_output.resolve()}")
     return records
@@ -320,15 +415,28 @@ def main() -> None:
     parser.add_argument("--production-time-limit-s", type=float, default=None)
     parser.add_argument("--reuse-existing", action="store_true")
     parser.add_argument("--verify-selected-stock", action="store_true")
+    parser.add_argument("--maximum-only", action="store_true", help="Run only maximum published tree dimensions.")
+    parser.add_argument("--morphology-plot", type=Path, default=None,
+                        help="Optional maximum-dimension plot with the colour-matched tree morphologies at right.")
     args = parser.parse_args()
-    run_study(
+    envelopes = ("maximum",) if args.maximum_only else ("minimum", "maximum")
+    records = run_study(
         species_names=args.species, topologies=args.topologies,
         output_dir=args.output_dir, plot_output=args.plot_output,
         stations=args.stations, maximum_trusses=args.maximum_trusses,
         production_time_limit_s=args.production_time_limit_s,
         reuse_existing=args.reuse_existing,
-        verify_selected_stock=args.verify_selected_stock,
+        verify_selected_stock=args.verify_selected_stock, envelopes=envelopes,
     )
+    if args.morphology_plot is not None:
+        if "maximum" not in envelopes:
+            raise ValueError("--morphology-plot requires maximum-dimension records.")
+        plotted_species = [species for species in args.species if species not in FIGURE_EXCLUDED_SPECIES]
+        render_maximum_morphology_capacity(
+            records, args.morphology_plot, species_names=plotted_species,
+            topologies=args.topologies, trees=extreme_tree_geometries(stations=args.stations),
+        )
+        print(f"Wrote morphology plot: {args.morphology_plot.resolve()}")
 
 
 if __name__ == "__main__":

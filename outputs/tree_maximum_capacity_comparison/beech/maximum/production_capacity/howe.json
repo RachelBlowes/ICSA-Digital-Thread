@@ -1,0 +1,871 @@
+{
+  "schema": "truss_production_capacity_v5",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs."
+  },
+  "topology": "howe",
+  "status": "completed",
+  "capacity_type": "feasible_lower_bound_under_column_generation_model",
+  "assumptions": {
+    "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
+    "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
+    "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
+    "cut_kerf_m": 0.003175,
+    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+    "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
+  },
+  "pattern_enumeration_complete_for_guillotine_pool": false,
+  "blank_types": [
+    {
+      "type_id": "T01",
+      "length_m": 1.05,
+      "depth_m": 0.0381,
+      "thickness_m": 0.0381,
+      "area_m2": 0.040005000000000006,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "V1",
+        "V3"
+      ],
+      "demand_type_ids": [
+        "D05"
+      ]
+    },
+    {
+      "type_id": "T02",
+      "length_m": 2.05,
+      "depth_m": 0.0381,
+      "thickness_m": 0.0381,
+      "area_m2": 0.078105,
+      "quantity_per_truss": 1,
+      "member_ids": [
+        "V2"
+      ],
+      "demand_type_ids": [
+        "D06"
+      ]
+    },
+    {
+      "type_id": "T03",
+      "length_m": 2.05,
+      "depth_m": 0.06625338,
+      "thickness_m": 0.0381,
+      "area_m2": 0.135819429,
+      "quantity_per_truss": 4,
+      "member_ids": [
+        "BC0",
+        "BC1",
+        "BC2",
+        "BC3"
+      ],
+      "demand_type_ids": [
+        "D01"
+      ]
+    },
+    {
+      "type_id": "T04",
+      "length_m": 2.286067977,
+      "depth_m": 0.0481,
+      "thickness_m": 0.0381,
+      "area_m2": 0.1099598696937,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "D1",
+        "D2"
+      ],
+      "demand_type_ids": [
+        "D02"
+      ]
+    },
+    {
+      "type_id": "T05",
+      "length_m": 2.286067977,
+      "depth_m": 0.13970887,
+      "thickness_m": 0.0381,
+      "area_m2": 0.319383973809856,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC1",
+        "TC2"
+      ],
+      "demand_type_ids": [
+        "D04"
+      ]
+    },
+    {
+      "type_id": "T06",
+      "length_m": 2.286067977,
+      "depth_m": 0.1581,
+      "thickness_m": 0.0381,
+      "area_m2": 0.3614273471637,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC0",
+        "TC3"
+      ],
+      "demand_type_ids": [
+        "D03"
+      ]
+    }
+  ],
+  "summary": {
+    "physical_slabs": 16,
+    "physical_boards": 16,
+    "stock_groups": 5,
+    "lumber_board_types_per_truss": 6,
+    "blank_types_per_truss": 6,
+    "lumber_boards_per_truss": 13,
+    "member_blanks_per_truss": 13,
+    "generated_patterns": 106,
+    "total_board_area_m2": 9.936540288850141,
+    "one_truss_blank_area_m2": 2.282935097334512,
+    "area_upper_bound_trusses": 4,
+    "proved_feasible_truss_count": 2,
+    "maximum_truss_count_proven": false,
+    "maximum_within_search_bound_proven": true,
+    "capacity_search_lower_bound_trusses": 2,
+    "capacity_search_upper_bound_trusses": 2,
+    "production_capacity_seconds": 0.19290819996967912
+  },
+  "runs": [
+    {
+      "generated_columns": 54,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 17.0,
+          "added": 4,
+          "columns": 27,
+          "min_reduced_cost": -34.0
+        },
+        {
+          "phase": 1,
+          "objective": 15.057142857142857,
+          "added": 4,
+          "columns": 31,
+          "min_reduced_cost": -13.2
+        },
+        {
+          "phase": 1,
+          "objective": 13.17142857142857,
+          "added": 4,
+          "columns": 35,
+          "min_reduced_cost": -9.314285714285715
+        },
+        {
+          "phase": 1,
+          "objective": 8.642857142857142,
+          "added": 4,
+          "columns": 39,
+          "min_reduced_cost": -7.0
+        },
+        {
+          "phase": 1,
+          "objective": 3.875,
+          "added": 3,
+          "columns": 42,
+          "min_reduced_cost": -3.0
+        },
+        {
+          "phase": 1,
+          "objective": 0.875,
+          "added": 3,
+          "columns": 45,
+          "min_reduced_cost": -1.5
+        },
+        {
+          "phase": 1,
+          "objective": 0.0,
+          "added": 0,
+          "columns": 45,
+          "min_reduced_cost": 0.0
+        },
+        {
+          "phase": 2,
+          "objective": 5.463414634146341,
+          "added": 3,
+          "columns": 48,
+          "min_reduced_cost": -3.6585365853658542
+        },
+        {
+          "phase": 2,
+          "objective": 4.80952380952381,
+          "added": 4,
+          "columns": 52,
+          "min_reduced_cost": -2.5952380952380953
+        },
+        {
+          "phase": 2,
+          "objective": 4.19,
+          "added": 2,
+          "columns": 54,
+          "min_reduced_cost": -1.4
+        },
+        {
+          "phase": 2,
+          "objective": 3.923076923076923,
+          "added": 0,
+          "columns": 54,
+          "min_reduced_cost": -2.220446049250313e-16
+        }
+      ],
+      "lp_solve_seconds": 0.013817499915603548,
+      "pricing_seconds": 0.09002330008661374,
+      "lp_certified": true,
+      "infeasibility_certified": false,
+      "has_incumbent": true,
+      "selected_patterns": [
+        {
+          "board_id": "beech_maximum_log_01_board_002",
+          "stock_group_id": "S002",
+          "type_counts": {
+            "T01": 4,
+            "T03": 2,
+            "T04": 4
+          },
+          "layout": [
+            {
+              "type_id": "T01",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 1.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 1.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 0.0,
+              "y_m": 0.08255,
+              "length_m": 1.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 0.0,
+              "y_m": 0.12382499999999999,
+              "length_m": 1.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T04",
+              "x_m": 1.053175,
+              "y_m": 0.0,
+              "length_m": 2.286067977,
+              "depth_m": 0.0481
+            },
+            {
+              "type_id": "T04",
+              "x_m": 1.053175,
+              "y_m": 0.051275,
+              "length_m": 2.286067977,
+              "depth_m": 0.0481
+            },
+            {
+              "type_id": "T04",
+              "x_m": 1.053175,
+              "y_m": 0.10255,
+              "length_m": 2.286067977,
+              "depth_m": 0.0481
+            },
+            {
+              "type_id": "T03",
+              "x_m": 1.053175,
+              "y_m": 0.153825,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T04",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.0,
+              "length_m": 2.286067977,
+              "depth_m": 0.0481
+            },
+            {
+              "type_id": "T03",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.153825,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            }
+          ]
+        },
+        {
+          "board_id": "beech_maximum_log_01_board_006",
+          "stock_group_id": "S002",
+          "type_counts": {
+            "T03": 6
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 1.053175,
+              "y_m": 0.0,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T03",
+              "x_m": 1.053175,
+              "y_m": 0.06942838,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T03",
+              "x_m": 1.053175,
+              "y_m": 0.13885676,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T03",
+              "x_m": 3.10635,
+              "y_m": 0.0,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T03",
+              "x_m": 3.10635,
+              "y_m": 0.06942838,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            },
+            {
+              "type_id": "T03",
+              "x_m": 3.10635,
+              "y_m": 0.13885676,
+              "length_m": 2.05,
+              "depth_m": 0.06625338
+            }
+          ]
+        },
+        {
+          "board_id": "beech_maximum_log_01_board_004",
+          "stock_group_id": "S004",
+          "type_counts": {
+            "T05": 4
+          },
+          "layout": [
+            {
+              "type_id": "T05",
+              "x_m": 1.053175,
+              "y_m": 0.0,
+              "length_m": 2.286067977,
+              "depth_m": 0.13970887
+            },
+            {
+              "type_id": "T05",
+              "x_m": 1.053175,
+              "y_m": 0.14288387,
+              "length_m": 2.286067977,
+              "depth_m": 0.13970887
+            },
+            {
+              "type_id": "T05",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.0,
+              "length_m": 2.286067977,
+              "depth_m": 0.13970887
+            },
+            {
+              "type_id": "T05",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.14288387,
+              "length_m": 2.286067977,
+              "depth_m": 0.13970887
+            }
+          ]
+        },
+        {
+          "board_id": "beech_maximum_log_01_board_003",
+          "stock_group_id": "S003",
+          "type_counts": {
+            "T02": 2,
+            "T06": 2
+          },
+          "layout": [
+            {
+              "type_id": "T02",
+              "x_m": 1.053175,
+              "y_m": 0.0,
+              "length_m": 2.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T06",
+              "x_m": 1.053175,
+              "y_m": 0.11070337999999999,
+              "length_m": 2.286067977,
+              "depth_m": 0.1581
+            },
+            {
+              "type_id": "T02",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.0,
+              "length_m": 2.05,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T06",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.11070337999999999,
+              "length_m": 2.286067977,
+              "depth_m": 0.1581
+            }
+          ]
+        },
+        {
+          "board_id": "beech_maximum_log_01_board_005",
+          "stock_group_id": "S003",
+          "type_counts": {
+            "T06": 2
+          },
+          "layout": [
+            {
+              "type_id": "T06",
+              "x_m": 1.053175,
+              "y_m": 0.10255,
+              "length_m": 2.286067977,
+              "depth_m": 0.1581
+            },
+            {
+              "type_id": "T06",
+              "x_m": 3.3424179769999998,
+              "y_m": 0.10255,
+              "length_m": 2.286067977,
+              "depth_m": 0.1581
+            }
+          ]
+        }
+      ],
+      "integer_solve_seconds": 0.004519000009167939,
+      "status": "optimal",
+      "boards_used": 5,
+      "integer_lower_bound": 4,
+      "integer_optimal": false,
+      "message": "Feasible restricted-master plan; global integer optimality unresolved",
+      "solve_seconds": 0.1101011999999173,
+      "truss_count": 2
+    },
+    {
+      "generated_columns": 52,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 30.0,
+          "added": 4,
+          "columns": 27,
+          "min_reduced_cost": -34.0
+        },
+        {
+          "phase": 1,
+          "objective": 26.114285714285714,
+          "added": 4,
+          "columns": 31,
+          "min_reduced_cost": -13.2
+        },
+        {
+          "phase": 1,
+          "objective": 23.285714285714285,
+          "added": 4,
+          "columns": 35,
+          "min_reduced_cost": -9.314285714285715
+        },
+        {
+          "phase": 1,
+          "objective": 16.464285714285715,
+          "added": 4,
+          "columns": 39,
+          "min_reduced_cost": -7.0
+        },
+        {
+          "phase": 1,
+          "objective": 8.571428571428571,
+          "added": 3,
+          "columns": 42,
+          "min_reduced_cost": -3.0
+        },
+        {
+          "phase": 1,
+          "objective": 4.65,
+          "added": 4,
+          "columns": 46,
+          "min_reduced_cost": -1.5
+        },
+        {
+          "phase": 1,
+          "objective": 4.25,
+          "added": 3,
+          "columns": 49,
+          "min_reduced_cost": -1.3333333333333335
+        },
+        {
+          "phase": 1,
+          "objective": 1.4307692307692315,
+          "added": 3,
+          "columns": 52,
+          "min_reduced_cost": -0.3076923076923075
+        },
+        {
+          "phase": 1,
+          "objective": 1.333333333333334,
+          "added": 0,
+          "columns": 52,
+          "min_reduced_cost": -4.440892098500626e-16
+        }
+      ],
+      "lp_solve_seconds": 0.010036200052127242,
+      "pricing_seconds": 0.07114940002793446,
+      "lp_certified": false,
+      "infeasibility_certified": true,
+      "has_incumbent": false,
+      "selected_patterns": [],
+      "status": "infeasible",
+      "message": "Full pricing LP infeasible",
+      "solve_seconds": 0.08252230001380667,
+      "truss_count": 3
+    }
+  ],
+  "best_solution": {
+    "generated_columns": 54,
+    "iterations": [
+      {
+        "phase": 1,
+        "objective": 17.0,
+        "added": 4,
+        "columns": 27,
+        "min_reduced_cost": -34.0
+      },
+      {
+        "phase": 1,
+        "objective": 15.057142857142857,
+        "added": 4,
+        "columns": 31,
+        "min_reduced_cost": -13.2
+      },
+      {
+        "phase": 1,
+        "objective": 13.17142857142857,
+        "added": 4,
+        "columns": 35,
+        "min_reduced_cost": -9.314285714285715
+      },
+      {
+        "phase": 1,
+        "objective": 8.642857142857142,
+        "added": 4,
+        "columns": 39,
+        "min_reduced_cost": -7.0
+      },
+      {
+        "phase": 1,
+        "objective": 3.875,
+        "added": 3,
+        "columns": 42,
+        "min_reduced_cost": -3.0
+      },
+      {
+        "phase": 1,
+        "objective": 0.875,
+        "added": 3,
+        "columns": 45,
+        "min_reduced_cost": -1.5
+      },
+      {
+        "phase": 1,
+        "objective": 0.0,
+        "added": 0,
+        "columns": 45,
+        "min_reduced_cost": 0.0
+      },
+      {
+        "phase": 2,
+        "objective": 5.463414634146341,
+        "added": 3,
+        "columns": 48,
+        "min_reduced_cost": -3.6585365853658542
+      },
+      {
+        "phase": 2,
+        "objective": 4.80952380952381,
+        "added": 4,
+        "columns": 52,
+        "min_reduced_cost": -2.5952380952380953
+      },
+      {
+        "phase": 2,
+        "objective": 4.19,
+        "added": 2,
+        "columns": 54,
+        "min_reduced_cost": -1.4
+      },
+      {
+        "phase": 2,
+        "objective": 3.923076923076923,
+        "added": 0,
+        "columns": 54,
+        "min_reduced_cost": -2.220446049250313e-16
+      }
+    ],
+    "lp_solve_seconds": 0.013817499915603548,
+    "pricing_seconds": 0.09002330008661374,
+    "lp_certified": true,
+    "infeasibility_certified": false,
+    "has_incumbent": true,
+    "selected_patterns": [
+      {
+        "board_id": "beech_maximum_log_01_board_002",
+        "stock_group_id": "S002",
+        "type_counts": {
+          "T01": 4,
+          "T03": 2,
+          "T04": 4
+        },
+        "layout": [
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 1.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 1.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.08255,
+            "length_m": 1.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 0.0,
+            "y_m": 0.12382499999999999,
+            "length_m": 1.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T04",
+            "x_m": 1.053175,
+            "y_m": 0.0,
+            "length_m": 2.286067977,
+            "depth_m": 0.0481
+          },
+          {
+            "type_id": "T04",
+            "x_m": 1.053175,
+            "y_m": 0.051275,
+            "length_m": 2.286067977,
+            "depth_m": 0.0481
+          },
+          {
+            "type_id": "T04",
+            "x_m": 1.053175,
+            "y_m": 0.10255,
+            "length_m": 2.286067977,
+            "depth_m": 0.0481
+          },
+          {
+            "type_id": "T03",
+            "x_m": 1.053175,
+            "y_m": 0.153825,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T04",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.0,
+            "length_m": 2.286067977,
+            "depth_m": 0.0481
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.153825,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          }
+        ]
+      },
+      {
+        "board_id": "beech_maximum_log_01_board_006",
+        "stock_group_id": "S002",
+        "type_counts": {
+          "T03": 6
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 1.053175,
+            "y_m": 0.0,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T03",
+            "x_m": 1.053175,
+            "y_m": 0.06942838,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T03",
+            "x_m": 1.053175,
+            "y_m": 0.13885676,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.10635,
+            "y_m": 0.0,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.10635,
+            "y_m": 0.06942838,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          },
+          {
+            "type_id": "T03",
+            "x_m": 3.10635,
+            "y_m": 0.13885676,
+            "length_m": 2.05,
+            "depth_m": 0.06625338
+          }
+        ]
+      },
+      {
+        "board_id": "beech_maximum_log_01_board_004",
+        "stock_group_id": "S004",
+        "type_counts": {
+          "T05": 4
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 1.053175,
+            "y_m": 0.0,
+            "length_m": 2.286067977,
+            "depth_m": 0.13970887
+          },
+          {
+            "type_id": "T05",
+            "x_m": 1.053175,
+            "y_m": 0.14288387,
+            "length_m": 2.286067977,
+            "depth_m": 0.13970887
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.0,
+            "length_m": 2.286067977,
+            "depth_m": 0.13970887
+          },
+          {
+            "type_id": "T05",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.14288387,
+            "length_m": 2.286067977,
+            "depth_m": 0.13970887
+          }
+        ]
+      },
+      {
+        "board_id": "beech_maximum_log_01_board_003",
+        "stock_group_id": "S003",
+        "type_counts": {
+          "T02": 2,
+          "T06": 2
+        },
+        "layout": [
+          {
+            "type_id": "T02",
+            "x_m": 1.053175,
+            "y_m": 0.0,
+            "length_m": 2.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T06",
+            "x_m": 1.053175,
+            "y_m": 0.11070337999999999,
+            "length_m": 2.286067977,
+            "depth_m": 0.1581
+          },
+          {
+            "type_id": "T02",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.0,
+            "length_m": 2.05,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T06",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.11070337999999999,
+            "length_m": 2.286067977,
+            "depth_m": 0.1581
+          }
+        ]
+      },
+      {
+        "board_id": "beech_maximum_log_01_board_005",
+        "stock_group_id": "S003",
+        "type_counts": {
+          "T06": 2
+        },
+        "layout": [
+          {
+            "type_id": "T06",
+            "x_m": 1.053175,
+            "y_m": 0.10255,
+            "length_m": 2.286067977,
+            "depth_m": 0.1581
+          },
+          {
+            "type_id": "T06",
+            "x_m": 3.3424179769999998,
+            "y_m": 0.10255,
+            "length_m": 2.286067977,
+            "depth_m": 0.1581
+          }
+        ]
+      }
+    ],
+    "integer_solve_seconds": 0.004519000009167939,
+    "status": "optimal",
+    "boards_used": 5,
+    "integer_lower_bound": 4,
+    "integer_optimal": false,
+    "message": "Feasible restricted-master plan; global integer optimality unresolved",
+    "solve_seconds": 0.1101011999999173,
+    "truss_count": 2
+  },
+  "source": {
+    "material_id": "NDS2018_BEECH_BIRCH_HICKORY",
+    "material_name": "Beech-Birch-Hickory, No. 2, nominal 2 in and wider",
+    "inventory_species": "Beech"
+  }
+}
