@@ -1,0 +1,1306 @@
+{
+  "schema": "truss_production_capacity_v5",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs."
+  },
+  "topology": "fink",
+  "status": "completed",
+  "capacity_type": "feasible_lower_bound_under_column_generation_model",
+  "assumptions": {
+    "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
+    "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
+    "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
+    "cut_kerf_m": 0.003175,
+    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+    "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
+  },
+  "pattern_enumeration_complete_for_guillotine_pool": false,
+  "blank_types": [
+    {
+      "type_id": "T01",
+      "length_m": 1.540711985,
+      "depth_m": 0.0381,
+      "thickness_m": 0.0381,
+      "area_m2": 0.0587011266285,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "D1",
+        "D4"
+      ],
+      "demand_type_ids": [
+        "D03"
+      ]
+    },
+    {
+      "type_id": "T02",
+      "length_m": 1.540711985,
+      "depth_m": 0.110792649,
+      "thickness_m": 0.0381,
+      "area_m2": 0.17069956216419827,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC0",
+        "TC3"
+      ],
+      "demand_type_ids": [
+        "D05"
+      ]
+    },
+    {
+      "type_id": "T03",
+      "length_m": 2.45370085,
+      "depth_m": 0.0381,
+      "thickness_m": 0.0381,
+      "area_m2": 0.09348600238500002,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "D2",
+        "D3"
+      ],
+      "demand_type_ids": [
+        "D04"
+      ]
+    },
+    {
+      "type_id": "T04",
+      "length_m": 2.716666667,
+      "depth_m": 0.066004449,
+      "thickness_m": 0.0381,
+      "area_m2": 0.1793120864720015,
+      "quantity_per_truss": 1,
+      "member_ids": [
+        "BC1"
+      ],
+      "demand_type_ids": [
+        "D02"
+      ]
+    },
+    {
+      "type_id": "T05",
+      "length_m": 2.716666667,
+      "depth_m": 0.109720715,
+      "thickness_m": 0.0381,
+      "area_m2": 0.2980746091199069,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "BC0",
+        "BC2"
+      ],
+      "demand_type_ids": [
+        "D01"
+      ]
+    },
+    {
+      "type_id": "T06",
+      "length_m": 3.03142397,
+      "depth_m": 0.2581,
+      "thickness_m": 0.0381,
+      "area_m2": 0.7824105266570001,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC1",
+        "TC2"
+      ],
+      "demand_type_ids": [
+        "D06"
+      ]
+    }
+  ],
+  "summary": {
+    "physical_slabs": 18,
+    "physical_boards": 18,
+    "stock_groups": 9,
+    "lumber_board_types_per_truss": 6,
+    "blank_types_per_truss": 6,
+    "lumber_boards_per_truss": 11,
+    "member_blanks_per_truss": 11,
+    "generated_patterns": 318,
+    "total_board_area_m2": 21.37565738299356,
+    "one_truss_blank_area_m2": 2.986055740381212,
+    "area_upper_bound_trusses": 7,
+    "proved_feasible_truss_count": 4,
+    "maximum_truss_count_proven": false,
+    "maximum_within_search_bound_proven": true,
+    "capacity_search_lower_bound_trusses": 4,
+    "capacity_search_upper_bound_trusses": 4,
+    "production_capacity_seconds": 0.44100380002055317
+  },
+  "runs": [
+    {
+      "generated_columns": 127,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 28.0,
+          "added": 9,
+          "columns": 54,
+          "min_reduced_cost": -23.0
+        },
+        {
+          "phase": 1,
+          "objective": 20.333333333333336,
+          "added": 9,
+          "columns": 63,
+          "min_reduced_cost": -15.0
+        },
+        {
+          "phase": 1,
+          "objective": 14.583333333333336,
+          "added": 8,
+          "columns": 71,
+          "min_reduced_cost": -10.0
+        },
+        {
+          "phase": 1,
+          "objective": 7.999999999999997,
+          "added": 7,
+          "columns": 78,
+          "min_reduced_cost": -8.000000000000007
+        },
+        {
+          "phase": 1,
+          "objective": 2.983333333333337,
+          "added": 8,
+          "columns": 86,
+          "min_reduced_cost": -4.999999999999998
+        },
+        {
+          "phase": 1,
+          "objective": 0.857142857142852,
+          "added": 7,
+          "columns": 93,
+          "min_reduced_cost": -0.49999999999999944
+        },
+        {
+          "phase": 1,
+          "objective": 0.0,
+          "added": 0,
+          "columns": 93,
+          "min_reduced_cost": 0.0
+        },
+        {
+          "phase": 2,
+          "objective": 12.833333333333334,
+          "added": 8,
+          "columns": 101,
+          "min_reduced_cost": -3.333333333333334
+        },
+        {
+          "phase": 2,
+          "objective": 9.444444444444445,
+          "added": 7,
+          "columns": 108,
+          "min_reduced_cost": -1.833333333333334
+        },
+        {
+          "phase": 2,
+          "objective": 8.511111111111136,
+          "added": 7,
+          "columns": 115,
+          "min_reduced_cost": -0.24444444444442792
+        },
+        {
+          "phase": 2,
+          "objective": 8.399999999999999,
+          "added": 7,
+          "columns": 122,
+          "min_reduced_cost": -0.13333333333333397
+        },
+        {
+          "phase": 2,
+          "objective": 8.038095238095238,
+          "added": 5,
+          "columns": 127,
+          "min_reduced_cost": -0.19999999999999818
+        },
+        {
+          "phase": 2,
+          "objective": 8.000000000000004,
+          "added": 0,
+          "columns": 127,
+          "min_reduced_cost": 0.0
+        }
+      ],
+      "lp_solve_seconds": 0.017062999948393553,
+      "pricing_seconds": 0.2181115000275895,
+      "lp_certified": true,
+      "infeasibility_certified": false,
+      "has_incumbent": true,
+      "selected_patterns": [
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_001",
+          "stock_group_id": "S006",
+          "type_counts": {
+            "T04": 2
+          },
+          "layout": [
+            {
+              "type_id": "T04",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.716666667,
+              "depth_m": 0.066004449
+            },
+            {
+              "type_id": "T04",
+              "x_m": 2.719841667,
+              "y_m": 0.0,
+              "length_m": 2.716666667,
+              "depth_m": 0.066004449
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_002",
+          "stock_group_id": "S002",
+          "type_counts": {
+            "T02": 2,
+            "T03": 1,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.155242649,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.45687585,
+              "y_m": 0.0,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_003",
+          "stock_group_id": "S008",
+          "type_counts": {
+            "T02": 2,
+            "T03": 1,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.155242649,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.45687585,
+              "y_m": 0.0,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_005",
+          "stock_group_id": "S008",
+          "type_counts": {
+            "T02": 2,
+            "T03": 1,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.155242649,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.45687585,
+              "y_m": 0.0,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_004",
+          "stock_group_id": "S009",
+          "type_counts": {
+            "T02": 2,
+            "T03": 1,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T02",
+              "x_m": 0.0,
+              "y_m": 0.155242649,
+              "length_m": 1.540711985,
+              "depth_m": 0.110792649
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.45687585,
+              "y_m": 0.0,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_004",
+          "stock_group_id": "S004",
+          "type_counts": {
+            "T01": 4,
+            "T03": 4,
+            "T04": 1,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.041275,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.08255,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T03",
+              "x_m": 0.0,
+              "y_m": 0.12382499999999999,
+              "length_m": 2.45370085,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T04",
+              "x_m": 0.0,
+              "y_m": 0.288925,
+              "length_m": 2.716666667,
+              "depth_m": 0.066004449
+            },
+            {
+              "type_id": "T01",
+              "x_m": 2.719841667,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 4.263728652,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 2.719841667,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 4.263728652,
+              "y_m": 0.041275,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.719841667,
+              "y_m": 0.08255,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_006",
+          "stock_group_id": "S002",
+          "type_counts": {
+            "T04": 1,
+            "T05": 2,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T04",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.716666667,
+              "depth_m": 0.066004449
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.069179449,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.182075164,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.719841667,
+              "y_m": 0.0,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_003",
+          "stock_group_id": "S003",
+          "type_counts": {
+            "T01": 2,
+            "T05": 3,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.112895715,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.22579143,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T01",
+              "x_m": 2.719841667,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 4.263728652,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.719841667,
+              "y_m": 0.041275,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        },
+        {
+          "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_005",
+          "stock_group_id": "S003",
+          "type_counts": {
+            "T01": 2,
+            "T05": 3,
+            "T06": 1
+          },
+          "layout": [
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.0,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.112895715,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T05",
+              "x_m": 0.0,
+              "y_m": 0.22579143,
+              "length_m": 2.716666667,
+              "depth_m": 0.109720715
+            },
+            {
+              "type_id": "T01",
+              "x_m": 2.719841667,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T01",
+              "x_m": 4.263728652,
+              "y_m": 0.0,
+              "length_m": 1.540711985,
+              "depth_m": 0.0381
+            },
+            {
+              "type_id": "T06",
+              "x_m": 2.719841667,
+              "y_m": 0.041275,
+              "length_m": 3.03142397,
+              "depth_m": 0.2581
+            }
+          ]
+        }
+      ],
+      "integer_solve_seconds": 0.012092299992218614,
+      "status": "optimal",
+      "boards_used": 9,
+      "integer_lower_bound": 8,
+      "integer_optimal": false,
+      "message": "Feasible restricted-master plan; global integer optimality unresolved",
+      "solve_seconds": 0.24958199996035546,
+      "truss_count": 4
+    },
+    {
+      "generated_columns": 98,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 50.0,
+          "added": 9,
+          "columns": 54,
+          "min_reduced_cost": -23.0
+        },
+        {
+          "phase": 1,
+          "objective": 38.5,
+          "added": 9,
+          "columns": 63,
+          "min_reduced_cost": -15.0
+        },
+        {
+          "phase": 1,
+          "objective": 29.0,
+          "added": 8,
+          "columns": 71,
+          "min_reduced_cost": -10.0
+        },
+        {
+          "phase": 1,
+          "objective": 18.20833333333333,
+          "added": 8,
+          "columns": 79,
+          "min_reduced_cost": -7.999999999999993
+        },
+        {
+          "phase": 1,
+          "objective": 8.190476190476193,
+          "added": 7,
+          "columns": 86,
+          "min_reduced_cost": -4.8571428571428665
+        },
+        {
+          "phase": 1,
+          "objective": 5.750000000000002,
+          "added": 5,
+          "columns": 91,
+          "min_reduced_cost": -0.5833333333333335
+        },
+        {
+          "phase": 1,
+          "objective": 4.666666666666667,
+          "added": 7,
+          "columns": 98,
+          "min_reduced_cost": -0.49999999999999967
+        },
+        {
+          "phase": 1,
+          "objective": 4.0,
+          "added": 0,
+          "columns": 98,
+          "min_reduced_cost": -1.1102230246251565e-16
+        }
+      ],
+      "lp_solve_seconds": 0.011744000075850636,
+      "pricing_seconds": 0.09783869999228045,
+      "lp_certified": false,
+      "infeasibility_certified": true,
+      "has_incumbent": false,
+      "selected_patterns": [],
+      "status": "infeasible",
+      "message": "Full pricing LP infeasible",
+      "solve_seconds": 0.11179200001060963,
+      "truss_count": 6
+    },
+    {
+      "generated_columns": 93,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 39.0,
+          "added": 9,
+          "columns": 54,
+          "min_reduced_cost": -23.0
+        },
+        {
+          "phase": 1,
+          "objective": 29.416666666666668,
+          "added": 9,
+          "columns": 63,
+          "min_reduced_cost": -15.0
+        },
+        {
+          "phase": 1,
+          "objective": 21.79166666666667,
+          "added": 8,
+          "columns": 71,
+          "min_reduced_cost": -10.0
+        },
+        {
+          "phase": 1,
+          "objective": 13.04861111111111,
+          "added": 8,
+          "columns": 79,
+          "min_reduced_cost": -8.0
+        },
+        {
+          "phase": 1,
+          "objective": 6.818452380952389,
+          "added": 7,
+          "columns": 86,
+          "min_reduced_cost": -5.000000000000002
+        },
+        {
+          "phase": 1,
+          "objective": 3.35714285714286,
+          "added": 7,
+          "columns": 93,
+          "min_reduced_cost": -0.5000000000000002
+        },
+        {
+          "phase": 1,
+          "objective": 2.0,
+          "added": 0,
+          "columns": 93,
+          "min_reduced_cost": 0.0
+        }
+      ],
+      "lp_solve_seconds": 0.008292099926620722,
+      "pricing_seconds": 0.06803219992434606,
+      "lp_certified": false,
+      "infeasibility_certified": true,
+      "has_incumbent": false,
+      "selected_patterns": [],
+      "status": "infeasible",
+      "message": "Full pricing LP infeasible",
+      "solve_seconds": 0.07887149997986853,
+      "truss_count": 5
+    }
+  ],
+  "best_solution": {
+    "generated_columns": 127,
+    "iterations": [
+      {
+        "phase": 1,
+        "objective": 28.0,
+        "added": 9,
+        "columns": 54,
+        "min_reduced_cost": -23.0
+      },
+      {
+        "phase": 1,
+        "objective": 20.333333333333336,
+        "added": 9,
+        "columns": 63,
+        "min_reduced_cost": -15.0
+      },
+      {
+        "phase": 1,
+        "objective": 14.583333333333336,
+        "added": 8,
+        "columns": 71,
+        "min_reduced_cost": -10.0
+      },
+      {
+        "phase": 1,
+        "objective": 7.999999999999997,
+        "added": 7,
+        "columns": 78,
+        "min_reduced_cost": -8.000000000000007
+      },
+      {
+        "phase": 1,
+        "objective": 2.983333333333337,
+        "added": 8,
+        "columns": 86,
+        "min_reduced_cost": -4.999999999999998
+      },
+      {
+        "phase": 1,
+        "objective": 0.857142857142852,
+        "added": 7,
+        "columns": 93,
+        "min_reduced_cost": -0.49999999999999944
+      },
+      {
+        "phase": 1,
+        "objective": 0.0,
+        "added": 0,
+        "columns": 93,
+        "min_reduced_cost": 0.0
+      },
+      {
+        "phase": 2,
+        "objective": 12.833333333333334,
+        "added": 8,
+        "columns": 101,
+        "min_reduced_cost": -3.333333333333334
+      },
+      {
+        "phase": 2,
+        "objective": 9.444444444444445,
+        "added": 7,
+        "columns": 108,
+        "min_reduced_cost": -1.833333333333334
+      },
+      {
+        "phase": 2,
+        "objective": 8.511111111111136,
+        "added": 7,
+        "columns": 115,
+        "min_reduced_cost": -0.24444444444442792
+      },
+      {
+        "phase": 2,
+        "objective": 8.399999999999999,
+        "added": 7,
+        "columns": 122,
+        "min_reduced_cost": -0.13333333333333397
+      },
+      {
+        "phase": 2,
+        "objective": 8.038095238095238,
+        "added": 5,
+        "columns": 127,
+        "min_reduced_cost": -0.19999999999999818
+      },
+      {
+        "phase": 2,
+        "objective": 8.000000000000004,
+        "added": 0,
+        "columns": 127,
+        "min_reduced_cost": 0.0
+      }
+    ],
+    "lp_solve_seconds": 0.017062999948393553,
+    "pricing_seconds": 0.2181115000275895,
+    "lp_certified": true,
+    "infeasibility_certified": false,
+    "has_incumbent": true,
+    "selected_patterns": [
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_001",
+        "stock_group_id": "S006",
+        "type_counts": {
+          "T04": 2
+        },
+        "layout": [
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.716666667,
+            "depth_m": 0.066004449
+          },
+          {
+            "type_id": "T04",
+            "x_m": 2.719841667,
+            "y_m": 0.0,
+            "length_m": 2.716666667,
+            "depth_m": 0.066004449
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_002",
+        "stock_group_id": "S002",
+        "type_counts": {
+          "T02": 2,
+          "T03": 1,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.155242649,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.45687585,
+            "y_m": 0.0,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_003",
+        "stock_group_id": "S008",
+        "type_counts": {
+          "T02": 2,
+          "T03": 1,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.155242649,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.45687585,
+            "y_m": 0.0,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_005",
+        "stock_group_id": "S008",
+        "type_counts": {
+          "T02": 2,
+          "T03": 1,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.155242649,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.45687585,
+            "y_m": 0.0,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_02_board_004",
+        "stock_group_id": "S009",
+        "type_counts": {
+          "T02": 2,
+          "T03": 1,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T02",
+            "x_m": 0.0,
+            "y_m": 0.155242649,
+            "length_m": 1.540711985,
+            "depth_m": 0.110792649
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.45687585,
+            "y_m": 0.0,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_004",
+        "stock_group_id": "S004",
+        "type_counts": {
+          "T01": 4,
+          "T03": 4,
+          "T04": 1,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.041275,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.08255,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T03",
+            "x_m": 0.0,
+            "y_m": 0.12382499999999999,
+            "length_m": 2.45370085,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.288925,
+            "length_m": 2.716666667,
+            "depth_m": 0.066004449
+          },
+          {
+            "type_id": "T01",
+            "x_m": 2.719841667,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 4.263728652,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 2.719841667,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 4.263728652,
+            "y_m": 0.041275,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.719841667,
+            "y_m": 0.08255,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_006",
+        "stock_group_id": "S002",
+        "type_counts": {
+          "T04": 1,
+          "T05": 2,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T04",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.716666667,
+            "depth_m": 0.066004449
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.069179449,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.182075164,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.719841667,
+            "y_m": 0.0,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_003",
+        "stock_group_id": "S003",
+        "type_counts": {
+          "T01": 2,
+          "T05": 3,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.112895715,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.22579143,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T01",
+            "x_m": 2.719841667,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 4.263728652,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.719841667,
+            "y_m": 0.041275,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      },
+      {
+        "board_id": "yellow-poplar_grid_u_0.6000_log_01_board_005",
+        "stock_group_id": "S003",
+        "type_counts": {
+          "T01": 2,
+          "T05": 3,
+          "T06": 1
+        },
+        "layout": [
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.0,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.112895715,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T05",
+            "x_m": 0.0,
+            "y_m": 0.22579143,
+            "length_m": 2.716666667,
+            "depth_m": 0.109720715
+          },
+          {
+            "type_id": "T01",
+            "x_m": 2.719841667,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T01",
+            "x_m": 4.263728652,
+            "y_m": 0.0,
+            "length_m": 1.540711985,
+            "depth_m": 0.0381
+          },
+          {
+            "type_id": "T06",
+            "x_m": 2.719841667,
+            "y_m": 0.041275,
+            "length_m": 3.03142397,
+            "depth_m": 0.2581
+          }
+        ]
+      }
+    ],
+    "integer_solve_seconds": 0.012092299992218614,
+    "status": "optimal",
+    "boards_used": 9,
+    "integer_lower_bound": 8,
+    "integer_optimal": false,
+    "message": "Feasible restricted-master plan; global integer optimality unresolved",
+    "solve_seconds": 0.24958199996035546,
+    "truss_count": 4
+  },
+  "source": {
+    "material_id": "NDS2018_YELLOW_POPLAR",
+    "material_name": "Yellow Poplar, No. 2, nominal 2 in and wider",
+    "inventory_species": "Yellow-poplar"
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "schema": "truss_production_capacity_v5",
+  "terminology": {
+    "inventory_item": "slab",
+    "truss_member_piece": "lumber board",
+    "legacy_field_note": "The established blank_types and board_id JSON keys are retained for backward compatibility; they refer to lumber-board types and source slabs."
+  },
+  "topology": "scissor",
+  "status": "no_feasible_truss_found",
+  "capacity_type": "feasible_lower_bound_under_column_generation_model",
+  "assumptions": {
+    "packing_model": "TreeFrameMatching-style delayed column generation with guillotine pricing",
+    "member_multiplicity": "patterns allow repeated copies of every lumber-board type",
+    "optimization": "binary search on truss count; each probe uses Phase-I/Phase-II LP column generation then a restricted integer master",
+    "cut_kerf_m": 0.003175,
+    "kerf_treatment": "exact TreeFrame formulation when zero; non-zero kerf uses conservative padding of both lumber-board dimensions",
+    "scope": "Finite slab inventory, listed lumber-board types, fixed orientation, and guillotine cuts. The integer master is not branch-and-price; inspect the certification fields before treating a result as globally optimal."
+  },
+  "pattern_enumeration_complete_for_guillotine_pool": false,
+  "blank_types": [
+    {
+      "type_id": "T01",
+      "length_m": 1.383333333,
+      "depth_m": 0.055496945,
+      "thickness_m": 0.0381,
+      "area_m2": 0.07677077389816768,
+      "quantity_per_truss": 1,
+      "member_ids": [
+        "V0"
+      ],
+      "demand_type_ids": [
+        "D05"
+      ]
+    },
+    {
+      "type_id": "T02",
+      "length_m": 2.07758751,
+      "depth_m": 0.0981,
+      "thickness_m": 0.0381,
+      "area_m2": 0.203811334731,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "SC1",
+        "SC3"
+      ],
+      "demand_type_ids": [
+        "D01"
+      ]
+    },
+    {
+      "type_id": "T03",
+      "length_m": 2.286067977,
+      "depth_m": 0.2681,
+      "thickness_m": 0.0381,
+      "area_m2": 0.6128948246337,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC1",
+        "TC2"
+      ],
+      "demand_type_ids": [
+        "D03"
+      ]
+    },
+    {
+      "type_id": "T04",
+      "length_m": 2.286067977,
+      "depth_m": 0.3881,
+      "thickness_m": 0.0381,
+      "area_m2": 0.8872229818737001,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "TC0",
+        "TC3"
+      ],
+      "demand_type_ids": [
+        "D04"
+      ]
+    },
+    {
+      "type_id": "T05",
+      "length_m": 4.10517502,
+      "depth_m": 0.124930856,
+      "thickness_m": 0.0381,
+      "area_m2": 0.5128630292784171,
+      "quantity_per_truss": 2,
+      "member_ids": [
+        "SC0",
+        "SC2"
+      ],
+      "demand_type_ids": [
+        "D02"
+      ]
+    }
+  ],
+  "summary": {
+    "physical_slabs": 18,
+    "physical_boards": 18,
+    "stock_groups": 7,
+    "lumber_board_types_per_truss": 5,
+    "blank_types_per_truss": 5,
+    "lumber_boards_per_truss": 9,
+    "member_blanks_per_truss": 9,
+    "generated_patterns": 62,
+    "total_board_area_m2": 19.404305371683,
+    "one_truss_blank_area_m2": 4.510355114931802,
+    "area_upper_bound_trusses": 4,
+    "proved_feasible_truss_count": 0,
+    "maximum_truss_count_proven": false,
+    "maximum_within_search_bound_proven": true,
+    "capacity_search_lower_bound_trusses": 0,
+    "capacity_search_upper_bound_trusses": 0,
+    "production_capacity_seconds": 0.015149999991990626
+  },
+  "runs": [
+    {
+      "generated_columns": 38,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 6.0,
+          "added": 7,
+          "columns": 31,
+          "min_reduced_cost": -23.0
+        },
+        {
+          "phase": 1,
+          "objective": 4.083333333333334,
+          "added": 7,
+          "columns": 38,
+          "min_reduced_cost": -5.25
+        },
+        {
+          "phase": 1,
+          "objective": 4.0,
+          "added": 0,
+          "columns": 38,
+          "min_reduced_cost": 0.0
+        }
+      ],
+      "lp_solve_seconds": 0.0036558000138029456,
+      "pricing_seconds": 0.007048599945846945,
+      "lp_certified": false,
+      "infeasibility_certified": true,
+      "has_incumbent": false,
+      "selected_patterns": [],
+      "status": "infeasible",
+      "message": "Full pricing LP infeasible",
+      "solve_seconds": 0.0112692000111565,
+      "truss_count": 2
+    },
+    {
+      "generated_columns": 24,
+      "iterations": [
+        {
+          "phase": 1,
+          "objective": 2.0,
+          "added": 0,
+          "columns": 24,
+          "min_reduced_cost": 0.0
+        }
+      ],
+      "lp_solve_seconds": 0.0012056000414304435,
+      "pricing_seconds": 0.0017303999629803002,
+      "lp_certified": false,
+      "infeasibility_certified": true,
+      "has_incumbent": false,
+      "selected_patterns": [],
+      "status": "infeasible",
+      "message": "Full pricing LP infeasible",
+      "solve_seconds": 0.0036576000275090337,
+      "truss_count": 1
+    }
+  ],
+  "best_solution": null,
+  "source": {
+    "material_id": "NDS2018_WHITE_OAK",
+    "material_name": "White Oak, No. 2, nominal 2 in and wider",
+    "inventory_species": "White oak"
+  }
+}

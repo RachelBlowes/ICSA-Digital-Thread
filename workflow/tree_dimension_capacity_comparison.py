@@ -49,6 +49,38 @@ DEFAULT_OUTPUT_DIR = Path("outputs/tree_dimension_capacity_comparison")
 DEFAULT_PLOT = Path("outputs/visualizations/tree_dimension_topology_capacity.svg")
 FIGURE_EXCLUDED_SPECIES = {"Hemlock"}
 
+# One taper species represents each NDS grouping in the compact comparison.
+REPRESENTATIVE_SPECIES = (
+    "White pine", "Loblolly pine", "Bald cypress", "Hickory", "Northern red oak",
+    "Southern red oak", "Red maple", "White oak", "Yellow-poplar",
+)
+REPRESENTATIVE_GROUP_LABELS = {
+    "Loblolly pine": "Southern Pine",
+    "White pine": "Eastern White Pine",
+    "Bald cypress": "Baldcypress",
+    "Red maple": "Red maple",
+    "Hickory": "Beech-Birch-Hickory",
+    "Yellow-poplar": "Yellow Poplar",
+    "White oak": "White Oak",
+    "Southern red oak": "Red Oak",
+    "Northern red oak": "Northern Red Oak",
+}
+PAUL_TOL_MUTED = (
+    "#332288", "#88CCEE", "#44AA99", "#117733", "#999933",
+    "#DDCC77", "#CC6677", "#882255", "#AA4499",
+)
+NDS_GROUP_COLORS = {
+    "Eastern White Pine": "#332288",
+    "Southern Pine": "#88CCEE",
+    "Baldcypress": "#44AA99",
+    "Beech-Birch-Hickory": "#117733",
+    "Northern Red Oak": "#999933",
+    "Red Oak": "#DDCC77",
+    "Red maple": "#CC6677",
+    "White Oak": "#882255",
+    "Yellow Poplar": "#AA4499",
+}
+
 # Paul Tol muted palette; the same species hue is retained for both envelopes.
 SPECIES_COLORS = ("#332288", "#44AA99", "#CC6677")
 INK = "#000000"
@@ -299,6 +331,97 @@ def render_maximum_morphology_capacity(
     plt.close(figure)
 
 
+def render_representative_maximum_capacity(
+    records: list[dict[str, Any]], output: Path, *, topologies: list[str],
+    trees: dict[str, dict[str, dict[str, object]]],
+) -> None:
+    """Render the nine species chosen to represent the NDS groupings."""
+    species_names = list(REPRESENTATIVE_SPECIES)
+    maximum_records = [row for row in records if row["tree_envelope"] == "maximum"]
+    lookup = {(row["species"], row["topology"]): row for row in maximum_records}
+    required_keys = {(species, topology) for species in species_names for topology in topologies}
+    if not required_keys.issubset(lookup):
+        raise ValueError("Representative maximum-tree capacity records are incomplete.")
+    # Match the group panels in visualize_nds_material_groups.py exactly.
+    colors = {
+        species: NDS_GROUP_COLORS[REPRESENTATIVE_GROUP_LABELS[species]]
+        for species in species_names
+    }
+
+    # Keep the companion-figure width while using a more compact 15.2 cm
+    # height; all visible labels are set at 8 pt for print legibility.
+    figure = plt.figure(figsize=(11.7 / 2.54, 15.2 / 2.54), facecolor="white")
+    grid = figure.add_gridspec(2, 1, height_ratios=(.93, 2.62), left=.06, right=.97,
+                               bottom=.12, top=.84, hspace=.16)
+    morphology_grid = grid[0, 0].subgridspec(1, len(species_names), wspace=.07)
+    for index, species in enumerate(species_names):
+        morphology_axis = figure.add_subplot(morphology_grid[0, index])
+        tree = trees[species]["maximum"]
+        stations = tree["stem_stations"]
+        heights = np.asarray([float(station["height_m"]) for station in stations])
+        radii = np.asarray([float(station["radius_m"]) for station in stations])
+        morphology_axis.fill_betweenx(heights, -radii, radii, color=colors[species], alpha=.75, linewidth=0)
+        morphology_axis.axhline(float(tree["sampled_dimensions"]["crown_base_m"]), color=INK, linewidth=.55)
+        morphology_axis.set_xlim(-max(radii) * 1.25, max(radii) * 1.25)
+        morphology_axis.set_ylim(0, max(heights) * 1.08)
+        morphology_axis.set_aspect("equal")
+        morphology_axis.axis("off")
+        short_labels = {
+            "Loblolly pine": "Loblolly\npine", "White pine": "White\npine",
+            "Bald cypress": "Bald\ncypress", "Red maple": "Red\nmaple",
+            "Hickory": "Hickory", "Yellow-poplar": "Yellow-\npoplar",
+            "White oak": "White\noak", "Southern red oak": "Southern\nred oak",
+            "Northern red oak": "Northern\nred oak",
+        }
+        morphology_axis.set_title(short_labels[species], fontsize=8, color=INK, pad=1.2)
+
+    axis = figure.add_subplot(grid[1, 0])
+    positions = np.arange(len(topologies), dtype=float)
+    bar_width = .82 / len(species_names)
+    for index, species in enumerate(species_names):
+        offset = (index - (len(species_names) - 1) / 2) * bar_width
+        values = [lookup[(species, topology)]["structurally_validated_truss_count"] for topology in topologies]
+        axis.bar(positions + offset, values, width=bar_width * .95, color=colors[species], linewidth=0)
+    axis.set_xticks(positions, [name.replace("_", " ").title() for name in topologies])
+    axis.set_ylabel("complete trusses from one maximum-dimension tree", color=INK, fontsize=8)
+    axis.set_ylim(bottom=0)
+    axis.yaxis.set_major_locator(MaxNLocator(integer=True))
+    axis.grid(axis="y", color="#D9E7EC", linewidth=.7)
+    axis.set_axisbelow(True)
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+    axis.tick_params(axis="x", labelsize=8, pad=2)
+    axis.tick_params(axis="y", labelsize=8)
+
+    # Topology glyphs below their matching category labels.
+    bounds = axis.get_position()
+    icon_width = bounds.width / len(topologies) * .64
+    for index, topology in enumerate(topologies):
+        icon_axis = figure.add_axes((
+            bounds.x0 + bounds.width * (index + .5) / len(topologies) - icon_width / 2,
+            .027, icon_width, .042,
+        ))
+        model = make_topology(
+            topology, span_m=SPAN_M, rise_m=SPAN_M * RISE_SPAN_RATIO,
+            uniform_load_kN_per_m=TOP_CHORD_LOAD_KN_PER_M,
+            bottom_chord_load_kN_per_m=BOTTOM_CHORD_LOAD_KN_PER_M,
+        )
+        nodes = {node["id"]: node["xyz"] for node in model["nodes"]}
+        for member in model["members"]:
+            start, end = nodes[member["start_node"]], nodes[member["end_node"]]
+            icon_axis.plot((start[0], end[0]), (start[2], end[2]), color=INK, linewidth=.85)
+        icon_axis.set_xlim(0, SPAN_M)
+        icon_axis.set_ylim(-.03 * SPAN_M, SPAN_M * RISE_SPAN_RATIO * 1.08)
+        icon_axis.set_aspect("equal")
+        icon_axis.axis("off")
+
+    figure.suptitle("REPRESENTATIVE NDS SPECIES: MAXIMUM TREE PRODUCTION CAPACITY", x=.5, y=.975,
+                     color=INK, fontsize=8, fontweight="bold")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output, dpi=200, facecolor="white")
+    plt.close(figure)
+
+
 def run_study(
     *,
     species_names: list[str], topologies: list[str], output_dir: Path,
@@ -418,6 +541,8 @@ def main() -> None:
     parser.add_argument("--maximum-only", action="store_true", help="Run only maximum published tree dimensions.")
     parser.add_argument("--morphology-plot", type=Path, default=None,
                         help="Optional maximum-dimension plot with the colour-matched tree morphologies at right.")
+    parser.add_argument("--representative-plot", type=Path, default=None,
+                        help="Optional compact plot for the nine representative NDS species.")
     args = parser.parse_args()
     envelopes = ("maximum",) if args.maximum_only else ("minimum", "maximum")
     records = run_study(
@@ -437,6 +562,14 @@ def main() -> None:
             topologies=args.topologies, trees=extreme_tree_geometries(stations=args.stations),
         )
         print(f"Wrote morphology plot: {args.morphology_plot.resolve()}")
+    if args.representative_plot is not None:
+        if "maximum" not in envelopes:
+            raise ValueError("--representative-plot requires maximum-dimension records.")
+        render_representative_maximum_capacity(
+            records, args.representative_plot, topologies=args.topologies,
+            trees=extreme_tree_geometries(stations=args.stations),
+        )
+        print(f"Wrote representative plot: {args.representative_plot.resolve()}")
 
 
 if __name__ == "__main__":
