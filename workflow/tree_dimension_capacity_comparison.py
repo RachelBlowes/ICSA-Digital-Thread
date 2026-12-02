@@ -347,11 +347,17 @@ def render_representative_maximum_capacity(
         species: NDS_GROUP_COLORS[REPRESENTATIVE_GROUP_LABELS[species]]
         for species in species_names
     }
+    stem_volumes_m3 = {}
+    for species in species_names:
+        stations = trees[species]["maximum"]["stem_stations"]
+        heights = np.asarray([float(station["height_m"]) for station in stations])
+        radii = np.asarray([float(station["radius_m"]) for station in stations])
+        stem_volumes_m3[species] = float(np.trapezoid(np.pi * radii ** 2, heights))
 
     # Keep the companion-figure width while using a more compact 15.2 cm
     # height; all visible labels are set at 8 pt for print legibility.
     figure = plt.figure(figsize=(11.7 / 2.54, 15.2 / 2.54), facecolor="white")
-    grid = figure.add_gridspec(2, 1, height_ratios=(.93, 2.62), left=.06, right=.97,
+    grid = figure.add_gridspec(2, 1, height_ratios=(.93, 2.62), left=.125, right=.97,
                                bottom=.12, top=.84, hspace=.16)
     morphology_grid = grid[0, 0].subgridspec(1, len(species_names), wspace=.07)
     for index, species in enumerate(species_names):
@@ -380,10 +386,13 @@ def render_representative_maximum_capacity(
     bar_width = .82 / len(species_names)
     for index, species in enumerate(species_names):
         offset = (index - (len(species_names) - 1) / 2) * bar_width
-        values = [lookup[(species, topology)]["structurally_validated_truss_count"] for topology in topologies]
+        values = [
+            lookup[(species, topology)]["structurally_validated_truss_count"] / stem_volumes_m3[species]
+            for topology in topologies
+        ]
         axis.bar(positions + offset, values, width=bar_width * .95, color=colors[species], linewidth=0)
     axis.set_xticks(positions, [name.replace("_", " ").title() for name in topologies])
-    axis.set_ylabel("complete trusses from one maximum-dimension tree", color=INK, fontsize=8)
+    axis.set_ylabel("complete trusses per m³ of modeled stem", color=INK, fontsize=8)
     axis.set_ylim(bottom=0)
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
     axis.grid(axis="y", color="#D9E7EC", linewidth=.7)
@@ -415,7 +424,7 @@ def render_representative_maximum_capacity(
         icon_axis.set_aspect("equal")
         icon_axis.axis("off")
 
-    figure.suptitle("REPRESENTATIVE NDS SPECIES: MAXIMUM TREE PRODUCTION CAPACITY", x=.5, y=.975,
+    figure.suptitle("REPRESENTATIVE NDS SPECIES: MAXIMUM TREE VOLUME-NORMALIZED CAPACITY", x=.5, y=.975,
                      color=INK, fontsize=8, fontweight="bold")
     output.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output, dpi=200, facecolor="white")

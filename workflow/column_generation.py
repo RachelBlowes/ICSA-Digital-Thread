@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from math import ceil
+import os
 from time import perf_counter
 from typing import Any, Callable
 
@@ -185,6 +186,10 @@ def solve_fixed_count(
 ) -> dict[str, Any]:
     """TreeFrame's Phase-I/Phase-II column generation at a fixed truss count."""
     started = perf_counter()
+    # Sensitivity studies can elect to limit the restricted column pool while
+    # retaining only physically feasible cutting plans.  The unset default
+    # preserves the full column-generation workflow used by production runs.
+    iteration_limit = int(os.environ.get("TREEFRAME_MAX_COLUMN_ITERATIONS", "0")) or None
     demand = np.asarray([truss_count * int(item["quantity_per_truss"]) for item in blank_types], dtype=float)
     columns, pricers = _build_columns(blank_types, stock_groups, kerf_m)
     if not columns:
@@ -234,6 +239,10 @@ def solve_fixed_count(
             pricing_seconds += perf_counter() - tick
             history.append({"phase": phase, "objective": float(lp.fun), "added": added, "columns": len(columns),
                             "min_reduced_cost": min(reduced_costs, default=0.0)})
+            # Phase I must run to convergence so an infeasible restricted
+            # master cannot be mistaken for an infeasible cutting problem.
+            if phase == 2 and iteration_limit is not None and len(history) >= iteration_limit:
+                break
             if added:
                 continue
             if phase == 1 and lp.fun > 1e-7:

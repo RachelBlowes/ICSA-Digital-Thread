@@ -15,8 +15,10 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import to_rgba
 from matplotlib.patches import Patch
 from matplotlib.ticker import MaxNLocator
+from matplotlib.transforms import Bbox
 
 from main import (
     BOTTOM_CHORD_LOAD_KN_PER_M, BOARD_THICKNESS_MM, KERF_MM, LOG_LENGTH_M,
@@ -32,10 +34,12 @@ from workflow.tree_dimension_capacity_comparison import (
 )
 from workflow.tree_inventory import make_tree_board_inventory
 from workflow.tree_taper import SPECIES, tree_geometry_from_dimensions
+from workflow.visualize_nds_material_groups import PROPERTIES, group_material_records
 
 
 DEFAULT_OUTPUT_DIR = Path("outputs/representative_species_decile_capacity_violin")
 DEFAULT_PLOT = Path("Figure References/representative_species_decile_capacity_violin.svg")
+DEFAULT_MASS_PLOT = Path("Figure References/representative_species_decile_capacity_violin_mass.svg")
 GRID_PERCENTILES = tuple(index / 10 for index in range(11))
 INK = "#000000"
 MUTED = "#000000"
@@ -61,6 +65,22 @@ def _tree_at_percentile(species: str, u: float, *, stations: int) -> dict[str, A
         "crown_base_interpolation_fraction": u,
     }
     return tree_geometry_from_dimensions(species, dimensions=dimensions, stations=stations)
+
+
+def _modeled_stem_volume_m3(species: str, u: float) -> float:
+    """Return volume of the full taper-model stem at percentile u."""
+    tree = _tree_at_percentile(species, u, stations=101)
+    stations = tree["stem_stations"]
+    heights = np.asarray([float(station["height_m"]) for station in stations])
+    radii = np.asarray([float(station["radius_m"]) for station in stations])
+    stem_volume_m3 = float(np.trapezoid(np.pi * radii ** 2, heights))
+    return stem_volume_m3
+
+
+def _modeled_stem_mass_tonnes(species: str, u: float) -> float:
+    """Return full modeled stem mass in tonnes using oven-dry specific gravity."""
+    density_kg_m3 = 1000.0 * float(material_for_species(species)["specific_gravity_oven_dry"])
+    return _modeled_stem_volume_m3(species, u) * density_kg_m3 / 1000.0
 
 
 def _records_for_case(
@@ -95,7 +115,7 @@ def _draw_topology_icons(figure: Any, axis: Any, topologies: list[str]) -> None:
     for index, topology in enumerate(topologies):
         icon_axis = figure.add_axes((
             bounds.x0 + bounds.width * (index + .5) / len(topologies) - icon_width / 2,
-            .027, icon_width, .042,
+            .165, icon_width, .042,
         ))
         model = make_topology(
             topology, span_m=SPAN_M, rise_m=SPAN_M * RISE_SPAN_RATIO,
@@ -112,22 +132,36 @@ def _draw_topology_icons(figure: Any, axis: Any, topologies: list[str]) -> None:
         icon_axis.axis("off")
 
 
-def render(records: list[dict[str, Any]], output: Path, *, topologies: list[str]) -> None:
+def render(
+    records: list[dict[str, Any]], output: Path, *, topologies: list[str],
+    normalization: str = "volume", show_sample_points: bool = False,
+) -> None:
     """Render grouped species violins for the eleven correlated scale samples."""
     species_names = list(REPRESENTATIVE_SPECIES)
     colors = {
         species: NDS_GROUP_COLORS[REPRESENTATIVE_GROUP_LABELS[species]]
         for species in species_names
     }
-    figure = plt.figure(figsize=(11.7 / 2.54, 15.2 / 2.54), facecolor="white")
-    axis = figure.add_axes((.10, .16, .85, .65))
+    figure = plt.figure(figsize=(11.7 / 2.54, 12.5 / 2.54), facecolor="white")
+    axis = figure.add_axes((.10, .24, .85, .32))
     positions = np.arange(len(topologies), dtype=float)
     violin_width = .82 / len(species_names)
+    if normalization not in {"volume", "mass"}:
+        raise ValueError("normalization must be 'volume' or 'mass'")
+    normalizers = {
+        (species, round(float(row["u"]), 6)): (
+            _modeled_stem_volume_m3(species, float(row["u"]))
+            if normalization == "volume" else _modeled_stem_mass_tonnes(species, float(row["u"]))
+        )
+        for species in species_names
+        for row in records if row["species"] == species
+    }
     for species_index, species in enumerate(species_names):
         offset = (species_index - (len(species_names) - 1) / 2) * violin_width
         for topology_index, topology in enumerate(topologies):
             values = [
-                row["structurally_validated_truss_count"] for row in records
+                row["structurally_validated_truss_count"] / normalizers[(species, round(float(row["u"]), 6))]
+                for row in records
                 if row["species"] == species and row["topology"] == topology
             ]
             if len(values) != len(GRID_PERCENTILES):
@@ -140,34 +174,151 @@ def render(records: list[dict[str, Any]], output: Path, *, topologies: list[str]
                 body.set_facecolor(colors[species])
                 body.set_edgecolor("white")
                 body.set_linewidth(.25)
-                body.set_alpha(.82)
+                body.set_alpha(.50)
             for key in ("cmedians", "cbars", "cmins", "cmaxes"):
                 if key in violin:
                     violin[key].set_color(INK)
                     violin[key].set_linewidth(.35)
+            if show_sample_points:
+                axis.scatter(np.full(len(values), positions[topology_index] + offset), values,
+                             s=5.0625, facecolor=to_rgba(colors[species], .50),
+                             edgecolor=to_rgba(INK, .50), linewidth=.28, zorder=4)
     axis.set_xticks(positions, [name.replace("_", " ").title() for name in topologies])
-    axis.set_ylabel("complete trusses from one tree", color=INK, fontsize=8)
+    axis.set_ylabel(
+        "complete trusses per m³ of modeled stem" if normalization == "volume"
+        else "complete trusses per tonne of modeled stem",
+        color=INK, fontsize=8,
+    )
     axis.set_ylim(bottom=0)
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
-    axis.grid(axis="y", color="#D9E7EC", linewidth=.7)
+    axis.grid(axis="y", color=INK, alpha=.30, linewidth=.25)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
         spine.set_visible(False)
-    axis.tick_params(axis="x", labelsize=8, pad=2)
-    axis.tick_params(axis="y", labelsize=8)
+    for spine_name in ("left", "bottom"):
+        axis.spines[spine_name].set_visible(True)
+        axis.spines[spine_name].set_color(INK)
+        axis.spines[spine_name].set_linewidth(.65)
+    axis.tick_params(axis="x", labelsize=8, pad=2, length=0)
+    axis.tick_params(axis="y", labelsize=8, length=2.5, width=.25, color=INK)
+    axis.text(.012, .982, "c", transform=axis.transAxes, ha="left", va="top",
+              color=INK, fontsize=8, fontweight="bold", zorder=6)
     _draw_topology_icons(figure, axis, topologies)
 
-    handles = [Patch(facecolor=colors[species], label=species) for species in species_names]
-    figure.legend(handles=handles, ncols=3, frameon=False, loc="upper center",
-                  bbox_to_anchor=(.5, .875), fontsize=6.1, columnspacing=1.1,
-                  handlelength=1.2, handletextpad=.35)
-    figure.suptitle("TREE SCALE: REPRESENTATIVE NDS SPECIES PRODUCTION CAPACITY", x=.5, y=.975,
-                     color=INK, fontsize=8, fontweight="bold")
-    figure.text(.5, .940,
-                "Each violin shows eleven correlated tree scales, with u = 0.0, 0.1, …, 1.0; colour identifies the representative NDS species group.",
-                ha="center", color=MUTED, fontsize=6.6)
+    # The morphology key overlays published minimum and maximum envelopes for
+    # each representative species.  The opaque silhouette is minimum scale;
+    # the transparent silhouette is maximum scale.
+    short_labels = {
+        "Loblolly pine": "Loblolly\npine", "White pine": "White\npine",
+        "Bald cypress": "Bald\ncypress", "Red maple": "Red\nmaple",
+        "Hickory": "Hickory", "Yellow-poplar": "Yellow-\npoplar",
+        "White oak": "White\noak", "Southern red oak": "Southern\nred oak",
+        "Northern red oak": "Northern\nred oak",
+    }
+    group_records = group_material_records()
+    # Fc-perpendicular is retained in the material registry but excluded here:
+    # this workflow has no perpendicular-to-grain compression check.
+    property_keys = [key for key, _, _ in PROPERTIES if key != "Fc_compression_perpendicular"]
+    angles = np.linspace(0, 2 * np.pi, len(property_keys), endpoint=False)
+    closed_angles = np.append(angles, angles[0])
+    group_values = {
+        group: np.asarray([
+            float(
+                record["material"]["specific_gravity_oven_dry"]
+                if key == "specific_gravity_oven_dry"
+                else record["material"]["clear_wood_screening_values_MPa"][key]
+            )
+            for key in property_keys
+        ])
+        for group, record in group_records.items()
+    }
+    property_maxima = np.max(np.asarray(list(group_values.values())), axis=0)
+    # One labeled radar at left serves as the shared axis key for the nine
+    # compact species profiles.
+    radar_key = figure.add_axes((.039, .573, .081, .063), projection="polar")
+    radar_key.plot(closed_angles, np.ones(len(closed_angles)), color=INK, linewidth=.35)
+    radar_key.set_theta_offset(np.pi / 2)
+    radar_key.set_theta_direction(-1)
+    radar_key.set_xticks(
+        angles, ("Fb", "Ft∥", "Fv∥", "Fc∥", "E", "S.G."),
+        fontsize=3.3, fontfamily="DejaVu Sans", color=INK,
+    )
+    radar_key.tick_params(axis="x", pad=0)
+    radar_key.set_yticks((.25, .5, .75, 1.0), ("", "", "", ""))
+    radar_key.set_ylim(0, 1)
+    radar_key.yaxis.grid(color=INK, alpha=.30, linewidth=.25)
+    radar_key.xaxis.grid(color=INK, alpha=.30, linewidth=.25)
+    radar_key.spines["polar"].set_color(INK)
+    radar_key.spines["polar"].set_linewidth(.35)
+    radar_key.set_title("axes", fontsize=3.7, color=INK, pad=1)
+    radar_key.set_visible(False)
+    tree_left, tree_width = .080, .860 / len(species_names)
+    maximum_trees = {
+        species: _tree_at_percentile(species, 1.0, stations=101)
+        for species in species_names
+    }
+    shared_maximum_radius = max(
+        float(station["radius_m"])
+        for tree in maximum_trees.values() for station in tree["stem_stations"]
+    )
+    shared_maximum_height = max(
+        float(tree["sampled_dimensions"]["total_height_m"])
+        for tree in maximum_trees.values()
+    )
+    for index, species in enumerate(species_names):
+        x_position = tree_left + index * tree_width
+        tree_axis = figure.add_axes((x_position, .755, tree_width * .86, .200))
+        minimum = _tree_at_percentile(species, 0.0, stations=101)
+        maximum = maximum_trees[species]
+        for tree, alpha, linewidth in ((maximum, .40, .5), (minimum, 1.0, .5)):
+            stations = tree["stem_stations"]
+            heights = np.asarray([float(station["height_m"]) for station in stations])
+            radii = np.asarray([float(station["radius_m"]) for station in stations])
+            tree_axis.fill_betweenx(heights, -radii, radii,
+                                    facecolor=to_rgba(colors[species], alpha),
+                                    edgecolor=to_rgba(colors[species], 1.0), linewidth=linewidth)
+            tree_axis.axhline(float(tree["sampled_dimensions"]["crown_base_m"]), color=INK,
+                              linewidth=.4, linestyle="--", alpha=.30)
+        tree_axis.set_xlim(-shared_maximum_radius * 7.2, shared_maximum_radius * 7.2)
+        tree_axis.set_ylim(0, shared_maximum_height * 1.06)
+        tree_axis.set_aspect("equal")
+        tree_axis.axis("off")
+        group = REPRESENTATIVE_GROUP_LABELS[species]
+        tree_axis.text(.5, -.03, short_labels[species], transform=tree_axis.transAxes,
+                       ha="center", va="top",
+                       fontsize=7 if species in {"Northern red oak", "Southern red oak"} else 8,
+                       color=INK)
+        radar_values = group_values[group] / property_maxima
+        radar_axis = figure.add_axes((x_position + tree_width * .08, .610, tree_width * .70, .070), projection="polar")
+        radar_axis.plot(closed_angles, np.append(radar_values, radar_values[0]), color=colors[species], linewidth=.5)
+        radar_axis.fill(closed_angles, np.append(radar_values, radar_values[0]), color=colors[species], alpha=.28)
+        radar_axis.set_theta_offset(np.pi / 2)
+        radar_axis.set_theta_direction(-1)
+        if index == 0:
+            radar_axis.set_xticks(
+                angles, ("Fb", "Ft\u2225", "Fv\u2225", "Fc\u2225", "E", "S.G."),
+                fontsize=4.2, fontfamily="DejaVu Sans", color=INK,
+            )
+            radar_axis.tick_params(axis="x", pad=-4)
+        else:
+            radar_axis.set_xticks(angles, ("",) * len(angles))
+        radar_axis.set_yticks((.25, .5, .75, 1.0), ("", "", "", ""))
+        radar_axis.set_ylim(0, 1)
+        radar_axis.yaxis.grid(color=INK, alpha=.30, linewidth=.25)
+        radar_axis.xaxis.grid(color=INK, alpha=.30, linewidth=.25)
+        radar_axis.spines["polar"].set_color(INK)
+        radar_axis.spines["polar"].set_linewidth(.35)
+    figure.text(.026, .885, "a", color=INK, fontsize=8, fontweight="bold")
+    figure.text(.026, .665, "b", color=INK, fontsize=8, fontweight="bold")
     output.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(output, dpi=200, facecolor="white")
+    save_options: dict[str, Any] = {"dpi": 200, "facecolor": "white"}
+    if normalization == "mass":
+        # Preserve the 11.7 cm page width and all plotted scales while removing
+        # the unused lower margin beneath the raised topology icons.
+        width, height = figure.get_size_inches()
+        lower_crop_in = .55
+        save_options["bbox_inches"] = Bbox.from_bounds(0, lower_crop_in, width, height - lower_crop_in)
+    figure.savefig(output, **save_options)
     plt.close(figure)
 
 
@@ -243,14 +394,19 @@ def main() -> None:
     parser.add_argument("--topologies", nargs="+", choices=sorted(TOPOLOGY_FACTORIES), default=list(DEFAULT_TOPOLOGIES))
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--plot-output", type=Path, default=DEFAULT_PLOT)
+    parser.add_argument("--normalization", choices=("volume", "mass"), default="volume")
+    parser.add_argument("--show-sample-points", action="store_true")
     parser.add_argument("--stations", type=int, default=101)
     parser.add_argument("--maximum-trusses", type=int, default=None)
     parser.add_argument("--production-time-limit-s", type=float, default=None)
     parser.add_argument("--reuse-existing", action="store_true")
     args = parser.parse_args()
-    run_study(topologies=args.topologies, output_dir=args.output_dir, plot_output=args.plot_output,
-              stations=args.stations, maximum_trusses=args.maximum_trusses,
-              production_time_limit_s=args.production_time_limit_s, reuse_existing=args.reuse_existing)
+    records = run_study(topologies=args.topologies, output_dir=args.output_dir, plot_output=args.plot_output,
+                        stations=args.stations, maximum_trusses=args.maximum_trusses,
+                        production_time_limit_s=args.production_time_limit_s, reuse_existing=args.reuse_existing)
+    if args.normalization != "volume" or args.show_sample_points:
+        render(records, args.plot_output, topologies=args.topologies,
+               normalization=args.normalization, show_sample_points=args.show_sample_points)
 
 
 if __name__ == "__main__":
